@@ -1,0 +1,26 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: calc(0.75rem + env(safe-area-inset-top)) calc(var(--gutter) - 0.6rem) 0 var(--gutter);
+}
+.mark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.nav { display: flex; align-items: center; gap: 0.25rem; }
+.account { width: 2.75rem; height: 2.75rem; }
+.skip { position: absolute; left: var(--gutter); top: -10rem; padding: 0.5rem 1rem; background: var(--raised); z-index: 40; }
+.skip:focus { top: 0.5rem; }
+
+/* On phones "New recipe" moves to thumb reach on the index. */
+@media (max-width: 40rem) {
+  .new { display: none; }
+}

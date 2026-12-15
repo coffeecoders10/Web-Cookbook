@@ -1,0 +1,69 @@
+.form { display: flex; flex-direction: column; gap: 2.5rem; max-width: 44rem; margin: 0 auto; }
+
+.title {
+  width: 100%;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  outline: none;
+  padding: 0.25rem 0 0.5rem;
+  font-family: var(--serif);
+  font-size: clamp(1.75rem, 7vw, 2.5rem);
+}
+.title:focus { border-color: var(--cobalt); box-shadow: 0 1px 0 var(--cobalt); }
+.title::placeholder { color: var(--ink-soft); opacity: 0.55; }
+
+.sectionHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.75rem; }
+.sectionHead h2 { font-size: 1.5rem; }
+.hint { color: var(--ink-soft); font-size: 0.9375rem; margin: 0.25rem 0 0.75rem; }
+
+.rows { display: flex; flex-direction: column; gap: 0.5rem; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.25rem; align-items: start; }
+.row[data-kind="step"] { grid-template-columns: 1.75rem minmax(0, 1fr) auto; }
+.row[data-kind="step"] .extra { grid-column: 2 / -1; }
+.main { min-width: 0; }
+.number { font-family: var(--serif); font-size: 1.375rem; color: var(--cobalt); line-height: 2.75rem; }
+.read { font-size: 0.875rem; color: var(--ink-soft); padding: 0.125rem 0.75rem 0; }
+.read strong { color: var(--cobalt); }
+
+.more { position: relative; }
+.dot { position: absolute; top: 0.5rem; right: 0.5rem; width: 6px; height: 6px; border-radius: 50%; background: var(--cobalt); }
+
+.extra {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.75rem;
+  background: var(--wash);
+  border-radius: var(--radius);
+}
+.extraLabel { display: block; font-size: 0.9375rem; margin-bottom: 0.25rem; }
+.tools { display: flex; align-items: center; gap: 0.25rem; }
+.tools button:last-child { margin-left: auto; }
+
+.add { align-self: flex-start; margin-left: -0.75rem; margin-top: 0.25rem; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 0.75rem; }
+.tag { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem; background: var(--wash); border-radius: var(--radius); }
+.suggestions { display: flex; flex-wrap: wrap; column-gap: 1rem; margin-top: 0.25rem; }
+.suggestion { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; color: var(--ink-soft); }
+.suggestion:hover { color: var(--cobalt); }
+
+/* Save stays in reach however long the recipe gets. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: -5rem;
+  padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}
+.barError { flex: 1 1 100%; }

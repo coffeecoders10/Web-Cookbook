@@ -1,0 +1,2 @@
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--rule); border-radius: var(--radius); }
+.value { min-width: 5.75rem; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
