@@ -1,47 +1,68 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { ToggleGroup } from "radix-ui";
-import { ChevronLeft, Heart, Pencil } from "lucide-react";
-import { setFavorite } from "@/lib/actions/recipes";
+import { AlertDialog, ToggleGroup } from "radix-ui";
+import { ChevronLeft, Heart, Pencil, Trash2 } from "lucide-react";
+import { deleteRecipe, setFavorite } from "@/lib/actions/recipes";
+import { autoLayout } from "@/lib/graph/layout";
+import { writeRecipe, type Written } from "@/lib/graph/write";
 import { formatQuantity } from "@/lib/recipes/quantity";
-import type { Recipe } from "@/lib/recipes/types";
+import type { Original, Recipe } from "@/lib/recipes/types";
 import { Servings } from "./servings";
+import { WrittenRecipe } from "./written-recipe";
 import styles from "./recipe-reader.module.css";
 
-type View = "quick" | "detailed";
+const Canvas = dynamic(() => import("./graph/canvas"), {
+  ssr: false,
+  loading: () => <p className="muted" role="status">Drawing the graph…</p>,
+});
 
-/** Both views and every serving size are derived from the one recipe. */
+type View = "quick" | "detailed" | "graph";
+
+/** A recipe written as text, shaped like a generated one. */
+function fromOriginal({ ingredients, steps }: Original, servings: number): Written {
+  return {
+    ingredients: ingredients.map((i) => ({
+      id: i.id,
+      name: i.name,
+      quantity: [formatQuantity(i, servings), i.qualifier].filter(Boolean).join(", "),
+      prep: [i.prep, i.substitute && `or ${i.substitute}`].filter(Boolean).join(", "),
+    })),
+    ratios: [],
+    quick: steps.map((s) => ({ id: s.id, text: s.text })),
+    detailed: steps.map((s) => ({ id: s.id, text: [s.text, s.detail].filter(Boolean).join(" ") })),
+    notes: [],
+  };
+}
+
 export function RecipeReader({ recipe }: { recipe: Recipe }) {
   const [view, setView] = useState<View>("quick");
   const [servings, setServings] = useState(recipe.servings);
-  const [done, setDone] = useState<ReadonlySet<string>>(new Set());
   const [favorite, setOptimisticFavorite] = useOptimistic(recipe.favorite);
   const [error, setError] = useState("");
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
 
-  const detailed = view === "detailed";
+  const { graph } = recipe;
+  const written = useMemo(
+    () => (graph
+      ? writeRecipe(graph, { title: recipe.title, factor: servings / recipe.servings })
+      : fromOriginal(recipe.original ?? { ingredients: [], steps: [] }, servings)),
+    [graph, recipe, servings],
+  );
+  const positions = useMemo(
+    () => (graph && graph.nodes.some((n) => !recipe.positions[n.id]) ? autoLayout(graph) : recipe.positions),
+    [graph, recipe.positions],
+  );
   const editHref = `/recipes/${recipe.id}/edit`;
-  const hasDetail =
-    Boolean(recipe.notes) ||
-    recipe.ingredients.some((i) => i.prep || i.substitute) ||
-    recipe.steps.some((s) => s.detail);
 
-  const toggle = (key: string) =>
-    setDone((current) => {
-      const next = new Set(current);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-
-  const toggleFavorite = () =>
+  const run = (task: () => Promise<{ error: string } | null>) =>
     startTransition(async () => {
       setError("");
-      setOptimisticFavorite(!favorite);
       try {
-        const failure = await setFavorite(recipe.id, !favorite);
+        const failure = await task();
         if (failure) setError(failure.error);
       } catch (e) {
         unstable_rethrow(e);
@@ -56,12 +77,31 @@ export function RecipeReader({ recipe }: { recipe: Recipe }) {
           <ChevronLeft size={20} aria-hidden /> All recipes
         </Link>
         <div className={styles.actions}>
-          <button className="icon-button" onClick={toggleFavorite} aria-pressed={favorite} aria-label="Favorite">
+          <button
+            className="icon-button"
+            onClick={() => run(async () => { setOptimisticFavorite(!favorite); return setFavorite(recipe.id, !favorite); })}
+            aria-pressed={favorite}
+            aria-label="Favorite"
+          >
             <Heart size={20} fill={favorite ? "currentColor" : "none"} aria-hidden />
           </button>
-          <Link href={editHref} className="icon-button" aria-label="Edit recipe">
-            <Pencil size={20} aria-hidden />
-          </Link>
+          <Link href={editHref} className="icon-button" aria-label="Edit in the builder"><Pencil size={20} aria-hidden /></Link>
+          <AlertDialog.Root>
+            <AlertDialog.Trigger className="icon-button" aria-label="Delete recipe" disabled={pending}>
+              <Trash2 size={20} aria-hidden />
+            </AlertDialog.Trigger>
+            <AlertDialog.Portal>
+              <AlertDialog.Overlay className="overlay" />
+              <AlertDialog.Content className="dialog">
+                <AlertDialog.Title asChild><h2>Delete “{recipe.title}”?</h2></AlertDialog.Title>
+                <AlertDialog.Description>This can’t be undone.</AlertDialog.Description>
+                <div className="dialog-actions">
+                  <AlertDialog.Cancel className="button-quiet">Keep it</AlertDialog.Cancel>
+                  <AlertDialog.Action className="button-danger" onClick={() => run(() => deleteRecipe(recipe.id))}>Delete</AlertDialog.Action>
+                </div>
+              </AlertDialog.Content>
+            </AlertDialog.Portal>
+          </AlertDialog.Root>
         </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
@@ -72,96 +112,33 @@ export function RecipeReader({ recipe }: { recipe: Recipe }) {
       </header>
 
       <div className={`${styles.controls} no-print`}>
-        <ToggleGroup.Root
-          type="single"
-          value={view}
-          onValueChange={(v) => v && setView(v as View)}
-          className={styles.views}
-          aria-label="Recipe view"
-        >
+        <ToggleGroup.Root type="single" value={view} onValueChange={(v) => v && setView(v as View)} className={styles.views} aria-label="Recipe view">
           <ToggleGroup.Item value="quick" className={styles.view}>Quick</ToggleGroup.Item>
           <ToggleGroup.Item value="detailed" className={styles.view}>Detailed</ToggleGroup.Item>
+          {graph && <ToggleGroup.Item value="graph" className={styles.view}>Graph</ToggleGroup.Item>}
         </ToggleGroup.Root>
       </div>
 
-      {detailed && !hasDetail && (
-        <p className={`muted ${styles.nodetail}`}>
-          No extra detail written yet. <Link href={editHref}>Add some</Link>
+      {!graph && (
+        <p className={styles.notice}>
+          Written before the graph builder. <Link href={editHref}>Rebuild it as a graph</Link>; this text is kept.
         </p>
       )}
 
       <div className={styles.body}>
-        {recipe.ingredients.length > 0 && (
-          <section className={styles.ingredients} aria-labelledby={`in-${recipe.id}`}>
-            <div className={styles.ingredientsHead}>
-              <h2 id={`in-${recipe.id}`} className={styles.heading}>Ingredients</h2>
-              {recipe.ingredients.some((i) => i.amount !== null) && (
-                <div className="no-print">
-                  <Servings value={servings} onChange={setServings} />
-                </div>
-              )}
-            </div>
-            <ul>
-              {recipe.ingredients.map((ingredient) => {
-                const key = `i:${ingredient.id}`;
-                const quantity = formatQuantity(ingredient, servings);
-                return (
-                  <li key={ingredient.id}>
-                    <button className={styles.ingredient} aria-pressed={done.has(key)} onClick={() => toggle(key)}>
-                      <span className={styles.quantity}>{quantity || ingredient.qualifier}</span>
-                      <span className={styles.what}>
-                        <span className={styles.strike}>
-                          {ingredient.name}
-                          {detailed && ingredient.prep && `, ${ingredient.prep}`}
-                        </span>
-                        {quantity && ingredient.qualifier && <span className={styles.aside}>{ingredient.qualifier}</span>}
-                        {detailed && ingredient.substitute && (
-                          <span className={styles.aside}>Instead: {ingredient.substitute}</span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        {recipe.steps.length > 0 && (
-          <section className={styles.method} aria-labelledby={`st-${recipe.id}`}>
-            <h2 id={`st-${recipe.id}`} className={styles.heading}>Steps</h2>
-            <ol>
-              {recipe.steps.map((step, index) => {
-                const key = `s:${step.id}`;
-                return (
-                  <li key={step.id}>
-                    <button className={styles.step} aria-pressed={done.has(key)} onClick={() => toggle(key)}>
-                      <span className={styles.number} aria-hidden>{index + 1}</span>
-                      <span>
-                        <span className={`${styles.instruction} ${styles.strike}`}>{step.text}</span>
-                        {detailed && step.detail && <span className={styles.detail}>{step.detail}</span>}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+        {view === "graph" && graph ? (
+          <div className={styles.graph}>
+            <Canvas graph={graph} positions={positions} factor={servings / recipe.servings} />
+          </div>
+        ) : (
+          <WrittenRecipe
+            written={written}
+            detailed={view === "detailed"}
+            notes={recipe.notes}
+            controls={<div className="no-print"><Servings value={servings} onChange={setServings} /></div>}
+          />
         )}
       </div>
-
-      {detailed && recipe.notes && (
-        <section className={styles.notes} aria-labelledby={`no-${recipe.id}`}>
-          <h2 id={`no-${recipe.id}`} className={styles.heading}>Notes</h2>
-          <p>{recipe.notes}</p>
-        </section>
-      )}
-
-      {recipe.ingredients.length === 0 && recipe.steps.length === 0 && (
-        <p className={`muted ${styles.nodetail}`}>
-          Just a name so far. <Link href={editHref}>Add ingredients and steps</Link>
-        </p>
-      )}
     </article>
   );
 }

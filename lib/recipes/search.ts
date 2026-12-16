@@ -1,8 +1,11 @@
-import type { Recipe } from "./types";
+import { validate } from "../graph/validate.ts";
+import type { Recipe } from "./types.ts";
 
 /** The slice of a recipe the index needs. */
 export type RecipeSummary = Pick<Recipe, "id" | "title" | "tags" | "favorite"> & {
   ingredients: string[];
+  /** "" when finished. */
+  status: "" | "Draft" | "Text only";
 };
 
 export const summarize = (r: Recipe): RecipeSummary => ({
@@ -10,7 +13,10 @@ export const summarize = (r: Recipe): RecipeSummary => ({
   title: r.title,
   tags: r.tags,
   favorite: r.favorite,
-  ingredients: r.ingredients.map((i) => i.name),
+  ingredients: r.graph
+    ? [...new Set(r.graph.nodes.flatMap((n) => (n.kind === "ingredient" ? [n.name] : [])))]
+    : (r.original?.ingredients.map((i) => i.name) ?? []),
+  status: !r.graph ? "Text only" : !r.graph.nodes.length || validate(r.graph).length ? "Draft" : "",
 });
 
 /** Each tag once, case-insensitively, in alphabetical order. */

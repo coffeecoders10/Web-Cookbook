@@ -5,7 +5,8 @@ import { toRecipe } from "./model";
 import type { Recipe } from "./types";
 
 /**
- * A user's cookbook is a single document: `{ version: 1, recipes: [...] }`.
+ * A user's cookbook is a single document: `{ version: 2, recipes: [...] }`.
+ * Version 2 entries hold a `graph`; version 1 (text) entries are still read as they are.
  * Writes replace the whole document, so entries are edited in their stored form:
  * anything this version does not understand is carried over, never dropped.
  */
@@ -49,7 +50,15 @@ export function updateRecipes(userId: string, change: (entries: Entry[]) => Entr
   return serialized(userId, async () => {
     const doc = await readDocument(userId);
     const recipes = change(rawRecipes(doc) as Entry[]);
-    const next = { ...doc, version: 1, recipes };
+    const next = { ...doc, version: 2, recipes };
     await (doc ? writeDocument(userId, next) : createDocument(userId, next));
   });
+}
+
+/** Ingredients this cook has added that the library does not have. */
+export function customIngredients(recipes: Recipe[]): string[] {
+  const names = recipes.flatMap((r) =>
+    (r.graph?.nodes ?? []).flatMap((n) => (n.kind === "ingredient" && !n.ref ? [n.name] : [])),
+  );
+  return [...new Map(names.map((n) => [n.toLowerCase(), n])).values()].sort((a, b) => a.localeCompare(b));
 }

@@ -83,3 +83,6 @@ a.fab { display: none; }
     box-shadow: 0 6px 18px rgb(8 11 22 / 0.28);
   }
 }
+
+.status { margin-left: 0.625rem; padding: 0.125rem 0.5rem; border: 1px solid var(--edge); border-radius: 999px; font-family: var(--sans); font-size: 0.8125rem; color: var(--ink-soft); vertical-align: 0.2em; }
+.start { display: flex; flex-wrap: wrap; gap: 0.5rem; }

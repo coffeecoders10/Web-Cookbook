@@ -13,13 +13,14 @@ cooking, often glancing at a phone on the counter.
 
 ## Product Purpose
 
-A private digital cookbook: store, organize and reach your recipes. Success is that
-writing a recipe down is quick and finding the next instruction is instant.
+A private cookbook where recipes are built as graphs: ingredients, the actions done to
+them, and what comes out. Success is that building a recipe needs no graph-editor
+experience, and finding the next instruction is instant.
 
 ## Positioning
 
-Every recipe reads two ways from the same data: a minimalist view for someone who knows
-it, a detailed view for the first attempt.
+The graph is the recipe. Written instructions are generated from it: a minimalist view
+for someone who knows it, a detailed view for the first attempt.
 
 ## Operating Context
 
@@ -34,8 +35,9 @@ Phones in the kitchen first, desktop for writing. Light and dark, following the 
 ## Product Principles
 
 - The cookbook is the home screen. No dashboard.
-- Only a name is required.
-- Detail is optional and never duplicates the short instruction.
+- Only a name is required; unfinished graphs save as drafts.
+- Written text is never edited by hand and never says what the graph does not.
+- Pick things, then say what to do to them. Dragging is optional.
 - Calm and readable over decorative.
 
 ## Accessibility & Inclusion

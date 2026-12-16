@@ -34,8 +34,11 @@ export function CookbookIndex({ owner, recipes }: { owner: string; recipes: Reci
     return (
       <div className={styles.column}>
         {heading}
-        <p className={styles.empty}>No recipes yet. A name is enough to start one.</p>
-        <Link href="/recipes/new" className="button">Write your first recipe</Link>
+        <p className={styles.empty}>No recipes yet. Build one from its ingredients, or start from the Tiramisu example.</p>
+        <p className={styles.start}>
+          <Link href="/recipes/new" className="button">Build your first recipe</Link>
+          <Link href="/recipes/new?example=tiramisu" className="button-quiet">Open the example</Link>
+        </p>
       </div>
     );
   }
@@ -114,6 +117,7 @@ export function CookbookIndex({ owner, recipes }: { owner: string; recipes: Reci
                         {r.favorite && (
                           <Heart className={styles.heart} size={16} fill="currentColor" aria-label="Favorite" role="img" />
                         )}
+                        {r.status && <span className={styles.status}>{r.status}</span>}
                       </span>
                       {line && <span className={styles.line}>{line}</span>}
                     </Link>

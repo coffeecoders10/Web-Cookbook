@@ -33,10 +33,10 @@ function find(entries: Entry[], id: string) {
   return index;
 }
 
-export async function saveRecipe(
-  draft: RecipeDraft,
-  existing?: { id: string; updatedAt: string },
-): Promise<ActionError> {
+export type Saved = { id: string; updatedAt: string };
+
+/** Saves without leaving the builder, so the cook can carry on. */
+export async function saveRecipe(draft: RecipeDraft, existing?: Saved): Promise<ActionError | Saved> {
   const result = fromDraft(draft);
   if ("error" in result) return result;
 
@@ -51,14 +51,14 @@ export async function saveRecipe(
     const index = find(entries, id);
     if (String(entries[index].updatedAt ?? "") !== existing.updatedAt) {
       throw new UserError(
-        "This recipe was changed somewhere else. Copy your edits, reload, and apply them again.",
+        "This recipe was changed somewhere else. Open it again in a new tab before saving over it.",
       );
     }
+    // The spread keeps a text recipe's original ingredients and steps beside its graph.
     return entries.with(index, { ...entries[index], ...result.content, updatedAt: now });
   });
 
-  if (failure) return failure;
-  redirect(`/recipes/${id}`, RedirectType.replace);
+  return failure ?? { id, updatedAt: now };
 }
 
 export async function deleteRecipe(id: string): Promise<ActionError> {

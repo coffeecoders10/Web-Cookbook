@@ -13,6 +13,9 @@
   --cobalt-strong: light-dark(#152d80, #c0ccff);
   --on-cobalt: light-dark(#ffffff, #111730);
   --danger: light-dark(#a4251c, #ff9e93);
+  --caution: light-dark(#8a5300, #f2c14e);
+  /* Selection: the yellow of a kitchen timer, distinct from the cobalt nodes. */
+  --mark: light-dark(#d98e04, #ffc94a);
 
   --serif: var(--font-display), Georgia, serif;
   --sans: var(--font-body), system-ui, sans-serif;

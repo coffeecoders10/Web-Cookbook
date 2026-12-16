@@ -1,7 +1,9 @@
-import { parseLine } from "./quantity";
-import { LIMITS, type Ingredient, type Recipe, type RecipeDraft, type Step } from "./types";
+import type { Positions } from "../graph/layout.ts";
+import { toGraph } from "../graph/parse.ts";
+import { GRAPH_LIMITS } from "../graph/types.ts";
+import { LIMITS, type Ingredient, type Recipe, type RecipeDraft, type Step } from "./types.ts";
 
-/** Turning untrusted data (form input, stored JSON) into typed recipes. */
+/** Turning untrusted data (client submissions, stored JSON) into typed recipes. */
 
 type Loose = Record<string, unknown>;
 
@@ -22,14 +24,38 @@ function cleanTags(v: unknown): string[] {
   return [...seen.values()].slice(0, LIMITS.tags);
 }
 
-function toStep(v: unknown, index: number): Step | null {
-  if (!isObject(v)) return null;
-  let short = text(v.text, LIMITS.short);
-  let detail = text(v.detail, LIMITS.long);
-  // Only a detail written: it is the instruction.
-  if (!short) [short, detail] = [detail.slice(0, LIMITS.short), ""];
-  return short ? { id: text(v.id, 64) || `s${index}`, text: short, detail } : null;
+function toPositions(v: unknown): Positions {
+  if (!isObject(v)) return {};
+  return Object.fromEntries(
+    Object.entries(v).slice(0, GRAPH_LIMITS.nodes).flatMap(([id, p]) =>
+      isObject(p) && Number.isFinite(p.x) && Number.isFinite(p.y)
+        ? [[id, { x: p.x as number, y: p.y as number }] as const]
+        : [],
+    ),
+  );
 }
+
+const toIngredient = (raw: unknown, i: number): Ingredient[] => {
+  if (!isObject(raw)) return [];
+  const name = text(raw.name, LIMITS.line);
+  if (!name) return [];
+  return [{
+    id: text(raw.id, 64) || `i${i}`,
+    name,
+    amount: positive(raw.amount),
+    amountMax: positive(raw.amountMax),
+    unit: text(raw.unit, 20),
+    qualifier: text(raw.qualifier, 40),
+    prep: text(raw.prep, LIMITS.short),
+    substitute: text(raw.substitute, LIMITS.short),
+  }];
+};
+
+const toStep = (v: unknown, i: number): Step[] => {
+  if (!isObject(v)) return [];
+  const short = text(v.text, LIMITS.short);
+  return short ? [{ id: text(v.id, 64) || `s${i}`, text: short, detail: text(v.detail, LIMITS.long) }] : [];
+};
 
 /** Read one stored recipe. Returns null if it is not recognisably a recipe. */
 export function toRecipe(v: unknown): Recipe | null {
@@ -37,73 +63,42 @@ export function toRecipe(v: unknown): Recipe | null {
   const id = text(v.id, 64);
   const title = text(v.title, LIMITS.title);
   if (!id || !title) return null;
+  const original = {
+    ingredients: list(v.ingredients).flatMap(toIngredient),
+    steps: list(v.steps).flatMap(toStep),
+  };
   return {
     id,
     title,
     servings: clampServings(v.servings),
-    ingredients: list(v.ingredients).flatMap((raw, i): Ingredient[] => {
-      if (!isObject(raw)) return [];
-      const name = text(raw.name, LIMITS.line);
-      if (!name) return [];
-      return [{
-        id: text(raw.id, 64) || `i${i}`,
-        name,
-        amount: positive(raw.amount),
-        amountMax: positive(raw.amountMax),
-        unit: text(raw.unit, 20),
-        qualifier: text(raw.qualifier, 40),
-        prep: text(raw.prep, LIMITS.short),
-        substitute: text(raw.substitute, LIMITS.short),
-      }];
-    }),
-    steps: list(v.steps).flatMap((s, i) => toStep(s, i) ?? []),
     notes: text(v.notes, LIMITS.notes),
     tags: cleanTags(v.tags),
     favorite: v.favorite === true,
     createdAt: text(v.createdAt, 40),
     updatedAt: text(v.updatedAt, 40),
+    graph: isObject(v.graph) ? toGraph(v.graph) : null,
+    positions: toPositions(v.positions),
+    original: original.ingredients.length || original.steps.length ? original : null,
   };
 }
 
-export type RecipeContent = Pick<Recipe, "title" | "servings" | "ingredients" | "steps" | "notes" | "tags">;
-
-/** Validate what the editor submitted and convert quantities to one serving. */
-export function fromDraft(draft: unknown): { content: RecipeContent } | { error: string } {
+/** Validate what the builder submitted. Incomplete graphs are fine: they are drafts. */
+export function fromDraft(draft: unknown): { content: RecipeDraft } | { error: string } {
   if (!isObject(draft)) return { error: "That recipe could not be read. Reload and try again." };
-  const d = draft as Partial<Record<keyof RecipeDraft, unknown>>;
-  const title = text(d.title, LIMITS.title);
+  const title = text(draft.title, LIMITS.title);
   if (!title) return { error: "Give the recipe a name." };
-  const rows = list(d.ingredients);
-  const steps = list(d.steps);
-  if (rows.length > LIMITS.rows || steps.length > LIMITS.rows) {
-    return { error: `A recipe can have up to ${LIMITS.rows} ingredients and ${LIMITS.rows} steps.` };
+  const raw = isObject(draft.graph) ? draft.graph : {};
+  if (list(raw.nodes).length > GRAPH_LIMITS.nodes || list(raw.edges).length > GRAPH_LIMITS.edges) {
+    return { error: "This recipe is too large to save. Split it into two recipes." };
   }
-  const servings = clampServings(d.servings);
-
-  const ingredients = rows.flatMap((raw, i): Ingredient[] => {
-    if (!isObject(raw)) return [];
-    const parsed = parseLine(text(raw.line, LIMITS.line));
-    if (!parsed.name) return [];
-    return [{
-      id: text(raw.id, 64) || `i${i}`,
-      name: parsed.name,
-      amount: parsed.amount === null ? null : parsed.amount / servings,
-      amountMax: parsed.amountMax === null ? null : parsed.amountMax / servings,
-      unit: parsed.unit,
-      qualifier: parsed.qualifier,
-      prep: text(raw.prep, LIMITS.short),
-      substitute: text(raw.substitute, LIMITS.short),
-    }];
-  });
-
   return {
     content: {
       title,
-      servings,
-      ingredients,
-      steps: steps.flatMap((s, i) => toStep(s, i) ?? []),
-      notes: text(d.notes, LIMITS.notes),
-      tags: cleanTags(d.tags),
+      servings: clampServings(draft.servings),
+      notes: text(draft.notes, LIMITS.notes),
+      tags: cleanTags(draft.tags),
+      graph: toGraph(raw),
+      positions: toPositions(draft.positions),
     },
   };
 }

@@ -1,7 +1,9 @@
 # Cookbook
 
-A personal, text-only cookbook. Every recipe reads two ways, **Quick** (default) and
-**Detailed**, from the same data, and scales to any number of servings.
+A personal cookbook where **the graph is the recipe**. Ingredients go into actions,
+actions make preparations, and preparations lead to the dish. The written recipe,
+**Quick** or **Detailed**, is generated from that graph and scales to any number of
+servings.
 
 ## Setup
 
@@ -23,22 +25,42 @@ npm run dev
 ## How it fits together
 
 ```
-app/          routes: (auth) sign in and sign up, (cookbook) index, recipe, editor
-components/   UI; client components only where there is interaction
-lib/actions/  server actions (each authenticates and validates for itself)
-lib/auth/     signed, httpOnly session cookie
-lib/backbone/ the only code that talks to Backbone
-lib/recipes/  types, quantity parsing and scaling, search, persistence
-proxy.ts      redirects visitors without a session cookie
+app/                 routes: (auth), cookbook index, reader, builder
+components/builder/  the graph editor: library, inspector, toolbar
+components/graph/    React Flow canvas (the only place that knows about it)
+lib/graph/           the model and logic, pure TypeScript
+  types, ops           the recipe graph and every change to it
+  traverse             dependencies and cooking order
+  measure              units, ratios, splitting, scaling
+  validate             structural checks
+  write                graph to written recipe
+  layout               node positions (presentation only)
+lib/library/         ingredient and action libraries (data)
+lib/recipes/         stored shape, parsing, search, persistence
+lib/actions/         server actions (each authenticates and validates for itself)
+lib/auth/            signed, httpOnly session cookie
+lib/backbone/        the only code that talks to Backbone
+proxy.ts             redirects visitors without a session cookie
 ```
 
 - **Accounts** use Backbone `/auth`. Backbone issues no session, so the app signs its own.
 - **Storage** is one document per user in `db_query_dynamic`, keyed by `user_id`:
-  `{ "version": 1, "recipes": [...] }`. The id only ever comes from the verified session.
-- **Quantities** are stored per single serving and multiplied for display.
+  `{ "version": 2, "recipes": [...] }`. Each recipe holds a `graph` and, separately,
+  node `positions`. The id only ever comes from the verified session.
+- **Older text recipes** stay as stored and readable. "Rebuild it as a graph" carries the
+  ingredients over; the original ingredients and steps are kept beside the new graph.
+
+## Extending
+
+- **An ingredient:** add a name to its category in `lib/library/ingredients.ts`
+  (`Name|alias`, `~` for liquids).
+- **An action:** add a row in `lib/library/actions.ts`: wording pattern, name of the
+  result, optional parameters. Nothing else changes.
 
 ## Limits
 
+- Validation checks structure only. It cannot know whether a dish tastes good or is safe.
+- Weight and volume are never converted into each other; ratios must match the measured kind.
 - Backbone has no locking. Writes are queued per user inside one server instance, and a
   stale edit is rejected, but several instances could still overwrite each other.
 - Every read loads the user's whole cookbook. That is fine for hundreds of recipes.
