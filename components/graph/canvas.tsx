@@ -2,14 +2,15 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import {
-  Background, Controls, MarkerType, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow,
+  Background, Controls, MarkerType, Panel, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow,
   type Edge as FlowEdge, type OnNodesChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { NODE_SIZE, type Positions } from "@/lib/graph/layout";
+import { autoLayout, NODE_SIZE, type Positions } from "@/lib/graph/layout";
 import { formatAmount, measure, type Problem } from "@/lib/graph/measure";
-import { indexGraph } from "@/lib/graph/traverse";
+import { indexGraph, simplify } from "@/lib/graph/traverse";
 import type { Graph, GraphNode } from "@/lib/graph/types";
+import type { Level, Spine } from "@/lib/graph/spine";
 import { paramValue, prepName } from "@/lib/graph/write";
 import { actionDef } from "@/lib/library/actions";
 import { Card, type CardNode } from "./nodes";
@@ -25,6 +26,10 @@ export type CanvasProps = {
   problems?: Problem[];
   /** Scales the amounts written on nodes. */
   factor?: number;
+  /** Shown large within a scrolling page: the wheel scrolls the page, and nodes may grow. */
+  inPage?: boolean;
+  /** The reading layout and how much to show. It replaces `positions` and the Simplify button. */
+  reading?: Spine & { level: Level };
   /** Refit the view when this changes. */
   fitKey?: string | number;
   onSelect?: (id: string) => void;
@@ -38,30 +43,41 @@ const NONE: string[] = [];
 const NO_PROBLEMS: Problem[] = [];
 
 function Flow(props: CanvasProps) {
-  const { graph, positions, selected = NONE, edgeId = null, problems = NO_PROBLEMS, factor = 1, fitKey, onSelect, onSelectEdge, onClear, onMove, onConnect } = props;
-  const readOnly = !onSelect;
+  const { graph, positions, selected = NONE, edgeId = null, problems = NO_PROBLEMS, factor = 1, fitKey, inPage = false, reading, onSelect, onSelectEdge, onClear, onMove, onConnect } = props;
+  // Simplified: only what goes in and what is done, without the in-between results. A view only.
+  const [simple, setSimple] = useState(false);
+  const readOnly = !onSelect || simple;
+  const level = reading?.level ?? 2;
+  // Zoomed in, the reading view can be dragged around; fitted, a drag scrolls the page instead.
+  const [zoomed, setZoomed] = useState(false);
+  // What the centre button returns to: the same fit the view opens with.
+  const fit = useMemo(
+    () => (inPage ? { padding: 0.01, maxZoom: 1.6, minZoom: 0.2 } : { padding: 0.15, maxZoom: 1, minZoom: 0.35 }),
+    [inPage],
+  );
   const [drag, setDrag] = useState<Positions>({});
   const [sizes, setSizes] = useState<Record<string, { width: number; height: number }>>({});
   const { fitView } = useReactFlow();
   const ready = useNodesInitialized();
 
   useEffect(() => {
-    if (ready) fitView({ padding: 0.15, maxZoom: 1, minZoom: 0.35, duration: 200 });
-  }, [ready, fitKey, fitView]);
+    if (ready) fitView({ ...fit, duration: 200 });
+  }, [ready, fitKey, simple, level, fit, fitView]);
 
-  const { cards, edges } = useMemo(() => {
+  const full = useMemo(() => {
     const index = indexGraph(graph);
     const { uses } = measure(graph, index);
     const amount = (a: number, unit: string) => formatAmount(unit === "%" || unit === "part" ? a : a * factor, unit);
     const describe = (node: GraphNode): Omit<CardNode["data"], "error" | "readOnly"> => {
       if (node.kind === "ingredient") {
         const q = node.quantity;
-        const detail = [q.amount === null ? "" : amount(q.amount, q.unit), q.qualifier].filter(Boolean).join(", ");
+        const detail = [q.amount === null ? "" : amount(q.amount, q.unit), q.qualifier, level === 3 ? node.prep : ""].filter(Boolean).join(", ");
         return { kind: "ingredient", title: node.name, detail, final: false };
       }
       if (node.kind === "action") {
         const def = actionDef(node.action);
-        const detail = def.params.flatMap((p) => (node.params[p.id] ? paramValue(p.id, node.params[p.id]) : [])).join(", ");
+        const params = def.params.flatMap((p) => (node.params[p.id] ? paramValue(p.id, node.params[p.id]) : []));
+        const detail = (level === 1 ? [] : [...params, level === 3 ? node.note : ""]).filter(Boolean).join(", ");
         return { kind: "action", title: def.name, detail, final: false };
       }
       const final = node.final;
@@ -83,20 +99,53 @@ function Flow(props: CanvasProps) {
         };
       }),
     };
-  }, [graph, factor, edgeId, readOnly]);
+  }, [graph, factor, edgeId, readOnly, level]);
+
+  const { cards, edges, places } = useMemo(() => {
+    if (reading) {
+      const ids = new Set(reading.graph.nodes.map((n) => n.id));
+      const labels = new Map(full.edges.map((e) => [e.id, e.label]));
+      return {
+        cards: full.cards
+          .filter((c) => ids.has(c.node.id))
+          .map((c) => ({ ...c, data: { ...c.data, side: reading.sides[c.node.id] } })),
+        edges: reading.graph.edges.map((e): FlowEdge => {
+          const side = reading.sides[e.from];
+          // Into the side of the action it stands beside; anything else comes in from above.
+          const beside = side && reading.positions[e.to] && (side === "left") === (reading.positions[e.from].x < reading.positions[e.to].x);
+          return {
+            id: e.id, source: e.from, target: e.to, focusable: false,
+            sourceHandle: beside ? "side" : undefined, targetHandle: beside ? side : undefined,
+            label: level === 1 ? undefined : labels.get(e.id),
+            markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
+          };
+        }),
+        places: reading.positions,
+      };
+    }
+    if (!simple) return { ...full, places: positions };
+    const shown = simplify(graph);
+    const ids = new Set(shown.nodes.map((n) => n.id));
+    const arrow = { type: MarkerType.ArrowClosed, width: 16, height: 16 };
+    return {
+      cards: full.cards.filter((c) => ids.has(c.node.id)),
+      edges: shown.edges.map((e): FlowEdge => ({ id: e.id, source: e.from, target: e.to, focusable: false, markerEnd: arrow })),
+      places: autoLayout(shown),
+    };
+  }, [simple, full, graph, positions, reading, level]);
 
   const nodes = useMemo(
     () => cards.map(({ node, data }): CardNode => ({
       id: node.id,
       type: "card",
-      position: drag[node.id] ?? positions[node.id] ?? { x: 0, y: 0 },
+      position: drag[node.id] ?? places[node.id] ?? { x: 0, y: 0 },
       ...NODE_SIZE[node.kind],
       measured: sizes[node.id],
       selected: selected.includes(node.id),
       ariaLabel: `${data.title}${data.detail ? `, ${data.detail}` : ""}`,
       data: { ...data, readOnly, error: problems.find((p) => p.level === "error" && p.nodeId === node.id)?.message ?? "" },
     })),
-    [cards, positions, drag, sizes, selected, problems, readOnly],
+    [cards, places, drag, sizes, selected, problems, readOnly],
   );
 
   const onNodesChange: OnNodesChange<CardNode> = (changes) => {
@@ -115,21 +164,21 @@ function Flow(props: CanvasProps) {
   // Keyboard: Enter or Space on a focused node picks it, as a tap would.
   const onKeyDown = (e: KeyboardEvent) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>(".react-flow__node")?.dataset.id;
-    if (id && onSelect && (e.key === "Enter" || e.key === " ")) {
+    if (id && !readOnly && onSelect && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
       onSelect(id);
     }
   };
 
   return (
-    <div className={styles.canvas} onKeyDown={onKeyDown}>
+    <div className={`${styles.canvas} ${reading && !zoomed ? styles.reading : ""}`} onKeyDown={onKeyDown}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
-        onNodeClick={(_, node) => onSelect?.(node.id)}
-        onEdgeClick={(_, edge) => onSelectEdge?.(edge.id)}
+        onNodeClick={(_, node) => !readOnly && onSelect?.(node.id)}
+        onEdgeClick={(_, edge) => !readOnly && onSelectEdge?.(edge.id)}
         onPaneClick={() => onClear?.()}
         onNodeDragStop={(_, __, moved) => {
           onMove?.(Object.fromEntries(moved.map((n) => [n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) }])));
@@ -144,12 +193,29 @@ function Flow(props: CanvasProps) {
         deleteKeyCode={null}
         selectionKeyCode={null}
         multiSelectionKeyCode={null}
+        zoomOnScroll={!inPage}
+        // In the reading view a drag or swipe scrolls the panel instead of moving the diagram.
+        panOnDrag={!reading || zoomed}
+        zoomOnPinch={!reading}
+        zoomOnDoubleClick={!reading}
+        preventScrolling={!inPage}
         minZoom={0.2}
         maxZoom={1.6}
         proOptions={{ hideAttribution: false }}
       >
         <Background gap={22} size={1.5} />
-        <Controls showInteractive={false} position="top-right" />
+        <Controls
+          showInteractive={false}
+          position="top-right"
+          fitViewOptions={{ ...fit, duration: 200 }}
+          onZoomIn={() => setZoomed(true)}
+          onFitView={() => setZoomed(false)}
+        />
+        {!reading && <Panel position="top-left">
+          <button type="button" className={styles.simplify} aria-pressed={simple} onClick={() => { setSimple(!simple); onClear?.(); }}>
+            {simple ? "Show everything" : "Simplify"}
+          </button>
+        </Panel>}
       </ReactFlow>
     </div>
   );

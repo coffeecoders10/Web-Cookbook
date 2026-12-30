@@ -3,10 +3,11 @@ import { recipesTable } from "../env";
 import { backbone } from "./http";
 
 /**
- * `db_query_dynamic`: one JSON document per user id.
+ * `db_query_dynamic`: one JSON document per id.
  * See docs/backend-arch-docs/sop-db-query-dynamic.md.
  *
- * The API key can reach every id, so `id` must always come from the verified session.
+ * The API key can reach every id, so `id` must never come from the request: only from
+ * the verified session, or a constant.
  */
 
 export type Document = Record<string, unknown>;
@@ -17,7 +18,7 @@ const row = (id: string) => `${table()}/${encodeURIComponent(id)}`;
 const fail = (action: string, status: number) =>
   new Error(`Backbone could not ${action} the document (HTTP ${status}).`);
 
-/** `null` when the user has no document yet. Any other failure throws. */
+/** `null` when there is no document yet. Any other failure throws. */
 export async function readDocument(id: string): Promise<Document | null> {
   const { status, body } = await backbone("GET", row(id), { authorized: true });
   if (status === 404) return null;
@@ -34,7 +35,7 @@ export async function writeDocument(id: string, doc: Document) {
 }
 
 /**
- * First write for a user. A created-but-never-written row answers GET with 500,
+ * First write of a document. A created-but-never-written row answers GET with 500,
  * so if the write fails the row is removed to leave a clean 404 behind.
  */
 export async function createDocument(id: string, doc: Document) {

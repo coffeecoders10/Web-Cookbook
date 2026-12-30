@@ -23,7 +23,10 @@ export type Recipe = {
   servings: number;
   notes: string;
   tags: string[];
+  /** Whether the viewer has favorited it. */
   favorite: boolean;
+  /** Whether the viewer added it, and so may edit or delete it. */
+  mine: boolean;
   createdAt: string;
   updatedAt: string;
   /** The recipe itself. `null` only for recipes not yet rebuilt as a graph. */

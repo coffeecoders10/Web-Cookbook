@@ -14,10 +14,10 @@ export type ActionError = { error: string };
 
 class UserError extends Error {}
 
-async function change(apply: (entries: Entry[]) => Entry[]): Promise<ActionError | null> {
+async function change(apply: (entries: Entry[], userId: string) => Entry[]): Promise<ActionError | null> {
   const { userId } = await requireUser();
   try {
-    await updateRecipes(userId, apply);
+    await updateRecipes((entries) => apply(entries, userId));
   } catch (error) {
     if (error instanceof UserError) return { error: error.message };
     console.error(error);
@@ -33,6 +33,13 @@ function find(entries: Entry[], id: string) {
   return index;
 }
 
+/** Only the cook who added a recipe may change or remove it. */
+function findOwn(entries: Entry[], id: string, userId: string) {
+  const index = find(entries, id);
+  if (entries[index].ownerId !== userId) throw new UserError("Only the cook who added this recipe can change it.");
+  return index;
+}
+
 export type Saved = { id: string; updatedAt: string };
 
 /** Saves without leaving the builder, so the cook can carry on. */
@@ -43,12 +50,12 @@ export async function saveRecipe(draft: RecipeDraft, existing?: Saved): Promise<
   const id = existing ? String(existing.id) : randomUUID();
   const now = new Date().toISOString();
 
-  const failure = await change((entries) => {
+  const failure = await change((entries, userId) => {
     if (!existing) {
       if (entries.length >= LIMITS.recipes) throw new UserError("Your cookbook is full.");
-      return [...entries, { ...result.content, id, favorite: false, createdAt: now, updatedAt: now }];
+      return [...entries, { ...result.content, id, ownerId: userId, favoritedBy: [], createdAt: now, updatedAt: now }];
     }
-    const index = find(entries, id);
+    const index = findOwn(entries, id, userId);
     if (String(entries[index].updatedAt ?? "") !== existing.updatedAt) {
       throw new UserError(
         "This recipe was changed somewhere else. Open it again in a new tab before saving over it.",
@@ -62,15 +69,19 @@ export async function saveRecipe(draft: RecipeDraft, existing?: Saved): Promise<
 }
 
 export async function deleteRecipe(id: string): Promise<ActionError> {
-  const failure = await change((entries) => entries.toSpliced(find(entries, String(id)), 1));
+  const failure = await change((entries, userId) =>
+    entries.toSpliced(findOwn(entries, String(id), userId), 1),
+  );
   if (failure) return failure;
   redirect("/", RedirectType.replace);
 }
 
 /** Favoriting is not an edit, so `updatedAt` stays put. */
 export async function setFavorite(id: string, favorite: boolean): Promise<ActionError | null> {
-  return change((entries) => {
+  return change((entries, userId) => {
     const index = find(entries, String(id));
-    return entries.with(index, { ...entries[index], favorite: favorite === true });
+    const others = [entries[index].favoritedBy].flat().filter((u) => typeof u === "string" && u !== userId);
+    const favoritedBy = favorite === true ? [...others, userId] : others;
+    return entries.with(index, { ...entries[index], favoritedBy });
   });
 }

@@ -65,7 +65,10 @@ const liquid = (node: IngredientNode) => INGREDIENT_BY_ID.get(node.ref)?.liquid 
 const plural = (name: string) =>
   /s$/i.test(name) ? name : /(o|ch|sh|x)$/i.test(name) ? `${name}es` : `${name}s`;
 
-type Ctx = { index: Index; measures: Measures; factor: number; detailed: boolean };
+type Ctx = { index: Index; measures: Measures; factor: number; detailed: boolean; amounts: boolean };
+
+/** An even share with no total reads better as words than as "33.3%". */
+const SHARE: Record<number, string> = { 2: "half", 3: "a third", 4: "a quarter" };
 
 /** How one input is referred to inside a sentence. */
 function refer(ctx: Ctx, edge: Edge): string {
@@ -73,12 +76,14 @@ function refer(ctx: Ctx, edge: Edge): string {
   const use = ctx.measures.uses.get(edge.id);
   const portion = use?.portion;
   // The minimalist recipe only gives amounts where the list cannot: a split.
-  const show = portion && portion.unit !== "part" && (ctx.detailed || use.split);
+  const show = portion && portion.unit !== "part" && (ctx.detailed || ctx.amounts || use.split);
   const factor = portion?.unit === "%" ? 1 : ctx.factor;
-  const amount = show ? formatAmount(portion.amount * factor, portion.unit) : "";
+  const share = show && use.even && portion.unit === "%" ? SHARE[Math.round(100 / portion.amount)] : undefined;
+  const amount = show ? (share ?? formatAmount(portion.amount * factor, portion.unit)) : "";
 
   if (node.kind === "ingredient") {
     let name = lower(node.name);
+    if (share === "half") return `half the ${name.replace(/^the /, "")}`;
     if (amount && portion!.unit === "%") return `${amount} of the ${name}`;
     if (amount && portion!.unit === "" && portion!.amount * factor > 1) name = plural(name);
     return amount ? `${amount} ${name}` : name;
@@ -154,21 +159,23 @@ function grouped(index: Index, actions: ActionNode[]): ActionNode[][] {
   return groups;
 }
 
-export function writeRecipe(graph: Graph, { title = "", factor = 1 } = {}): Written {
+/** `group: false` keeps one step per action, for editing them one at a time.
+ * `amounts` states every known amount inside the steps, for cooking from them. */
+export function writeRecipe(graph: Graph, { title = "", factor = 1, group: merge = true, brief = false, amounts = false } = {}): Written {
   const index = indexGraph(graph);
   const measures = measure(graph, index);
   const dish = finalPrep(graph, index);
   const actions = schedule(graph, index).filter((a) => index.into.get(a.id)?.length);
-  const groups = grouped(index, actions);
+  const groups = merge ? grouped(index, actions) : actions.map((a) => [a]);
   const firstUse = (nodeId: string) => actions.find((a) => index.into.get(a.id)!.some((e) => e.from === nodeId));
 
   const steps = (detailed: boolean): WrittenStep[] =>
     groups.map((group) => {
       const [first] = group;
       const def = actionDef(first.action);
-      const ctx: Ctx = { index, measures, factor, detailed };
+      const ctx: Ctx = { index, measures, factor, detailed, amounts };
       const edges = group.flatMap((a) => index.into.get(a.id)!);
-      let text = [phrase(ctx, def, edges), parameters(first, def, detailed)].filter(Boolean).join(" ");
+      let text = [phrase(ctx, def, edges), brief && !detailed ? "" : parameters(first, def, detailed)].filter(Boolean).join(" ");
 
       if (!detailed) return { id: first.id, text: sentence(text) };
 

@@ -1,11 +1,18 @@
 "use client";
 
-import { useDeferredValue, useState } from "react";
+import { createContext, useContext, useDeferredValue, useState } from "react";
 import { Tabs } from "radix-ui";
 import { Plus, Search } from "lucide-react";
-import { ACTION_CATEGORIES, searchActions } from "@/lib/library/actions";
+import { ACTION_CATEGORIES, actionDef, searchActions } from "@/lib/library/actions";
+import { actionId, cleanName, isKnown, type Custom, type Kind } from "@/lib/library/custom";
 import { INGREDIENT_CATEGORIES, searchIngredients } from "@/lib/library/ingredients";
 import styles from "./library.module.css";
+
+/** The words cooks have added, and how to add another. */
+export const SharedWords = createContext<{ words: Custom; add: (kind: Kind, name: string) => void }>({
+  words: { ingredients: [], actions: [] },
+  add: () => {},
+});
 
 function SearchBox({ value, onChange, onEnter, label }: { value: string; onChange: (v: string) => void; onEnter: () => void; label: string }) {
   return (
@@ -31,8 +38,16 @@ function SearchBox({ value, onChange, onEnter, label }: { value: string; onChang
 
 export function ActionList({ onPick, autoFocusSearch }: { onPick: (id: string) => void; autoFocusSearch?: boolean }) {
   const [query, setQuery] = useState("");
-  const found = searchActions(query);
+  const { words, add } = useContext(SharedWords);
+  const typed = query.trim();
+  const added = words.actions
+    .filter((name) => name.toLowerCase().includes(typed.toLowerCase()))
+    .map((name) => actionDef(actionId(name)));
+  const found = [...searchActions(query), ...added];
+  const fresh = cleanName("action", typed);
+  const canAdd = fresh !== null && !isKnown("action", fresh, words);
   const pick = (id: string) => { onPick(id); setQuery(""); };
+  const create = (name: string) => { add("action", name); pick(actionId(name)); };
   const items = (list: typeof found) => (
     <ul className={styles.chips}>
       {list.map((a) => (
@@ -44,14 +59,26 @@ export function ActionList({ onPick, autoFocusSearch }: { onPick: (id: string) =
   );
   return (
     <div className={styles.list} ref={autoFocusSearch ? (el) => el?.querySelector("input")?.focus() : undefined}>
-      <SearchBox label="Search actions" value={query} onChange={setQuery} onEnter={() => found[0] && pick(found[0].id)} />
+      <SearchBox
+        label="Search or add an action"
+        value={query}
+        onChange={setQuery}
+        onEnter={() => (found[0] ? pick(found[0].id) : canAdd && create(fresh))}
+      />
       <div className={styles.scroll}>
-        {query.trim() ? (
-          found.length ? items(found) : <p className="muted">No action by that name.</p>
+        {typed ? (
+          <>
+            {found.length ? items(found) : !canAdd && <p className="muted">Use 2 to 40 letters for a new action.</p>}
+            {canAdd && (
+              <button type="button" className={`button-quiet ${styles.custom}`} onClick={() => create(fresh)}>
+                <Plus size={18} aria-hidden /> Add “{fresh}” for everyone
+              </button>
+            )}
+          </>
         ) : (
-          ACTION_CATEGORIES.map((category) => (
+          [...ACTION_CATEGORIES, ...(added.length ? ["Other"] : [])].map((category) => (
             <section key={category}>
-              <h3 className={styles.category}>{category}</h3>
+              <h3 className={styles.category}>{category === "Other" ? "Added by cooks" : category}</h3>
               {items(found.filter((a) => a.category === category))}
             </section>
           ))
@@ -61,7 +88,9 @@ export function ActionList({ onPick, autoFocusSearch }: { onPick: (id: string) =
   );
 }
 
-function IngredientList({ custom, onPick }: { custom: string[]; onPick: (name: string, ref: string) => void }) {
+function IngredientList({ onPick }: { onPick: (name: string, ref: string) => void }) {
+  const { words, add } = useContext(SharedWords);
+  const custom = words.ingredients;
   const [query, setQuery] = useState("");
   const typed = query.trim();
   const deferred = useDeferredValue(typed);
@@ -70,13 +99,14 @@ function IngredientList({ custom, onPick }: { custom: string[]; onPick: (name: s
   const exact = found.some((i) => i.name.toLowerCase() === typed.toLowerCase())
     || custom.some((n) => n.toLowerCase() === typed.toLowerCase());
   const pick = (name: string, ref: string) => { onPick(name, ref); setQuery(""); };
+  const create = () => { add("ingredient", typed); pick(cleanName("ingredient", typed) ?? typed, ""); };
   const enter = () => {
     // Search again with what is typed now: the list on screen may lag a keystroke.
     const [first] = searchIngredients(typed);
     const own = custom.find((n) => n.toLowerCase() === typed.toLowerCase());
     if (own) pick(own, "");
     else if (first) pick(first.name, first.id);
-    else pick(typed, "");
+    else create();
   };
   const chip = (name: string, ref: string) => (
     <li key={ref || name}>
@@ -92,8 +122,8 @@ function IngredientList({ custom, onPick }: { custom: string[]; onPick: (name: s
           <>
             <ul className={styles.chips}>{mine.map((n) => chip(n, ""))}{found.slice(0, 40).map((i) => chip(i.name, i.id))}</ul>
             {!exact && (
-              <button type="button" className={`button-quiet ${styles.custom}`} onClick={() => pick(typed, "")}>
-                <Plus size={18} aria-hidden /> Add “{typed}” as your own
+              <button type="button" className={`button-quiet ${styles.custom}`} onClick={create}>
+                <Plus size={18} aria-hidden /> Add “{typed}” for everyone
               </button>
             )}
           </>
@@ -101,7 +131,7 @@ function IngredientList({ custom, onPick }: { custom: string[]; onPick: (name: s
           <>
             {custom.length > 0 && (
               <details className={styles.group} open>
-                <summary>Yours</summary>
+                <summary>Added by cooks</summary>
                 <ul className={styles.chips}>{custom.map((n) => chip(n, ""))}</ul>
               </details>
             )}
@@ -118,8 +148,7 @@ function IngredientList({ custom, onPick }: { custom: string[]; onPick: (name: s
   );
 }
 
-export function Library({ custom, target, onIngredient, onAction }: {
-  custom: string[];
+export function Library({ target, onIngredient, onAction }: {
   /** What a picked item will attach to, in words. */
   target: { ingredient: string; action: string };
   onIngredient: (name: string, ref: string) => void;
@@ -133,7 +162,7 @@ export function Library({ custom, target, onIngredient, onAction }: {
       </Tabs.List>
       <Tabs.Content value="ingredients" className={styles.content}>
         {target.ingredient && <p className={styles.target}>{target.ingredient}</p>}
-        <IngredientList custom={custom} onPick={onIngredient} />
+        <IngredientList onPick={onIngredient} />
       </Tabs.Content>
       <Tabs.Content value="actions" className={styles.content}>
         {target.action && <p className={styles.target}>{target.action}</p>}

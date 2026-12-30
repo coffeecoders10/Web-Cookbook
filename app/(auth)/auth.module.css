@@ -1,3 +1,5 @@
-.page { max-width: 24rem; margin: 0 auto; padding: clamp(2.5rem, 12vh, 7rem) var(--gutter) 3rem; }
-.title { font-size: 3.25rem; letter-spacing: -0.02em; }
-.lead { color: var(--ink-soft); margin: 0.25rem 0 2rem; padding-bottom: 1.5rem; border-bottom: 2px solid var(--ink); }
+.page { max-width: 26rem; margin: 0 auto; padding: clamp(1.5rem, 8vh, 5rem) var(--gutter) 3rem; }
+.sheet { padding: 1.5rem; }
+.title { font-size: 2.5rem; }
+.lead { color: var(--ink-soft); margin: 0.75rem 0 1.25rem; }
+.back { margin-top: 1.25rem; text-align: center; }

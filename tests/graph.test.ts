@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tiramisu } from "../lib/graph/example.ts";
 import { measure } from "../lib/graph/measure.ts";
-import { addIngredient, applyAction, connect, connectionError, makeIngredient, removeNodes, updateEdge, updateNode } from "../lib/graph/ops.ts";
+import { addIngredient, applyAction, connect, connectionError, dropStep, makeIngredient, removeNodes, updateEdge, updateNode } from "../lib/graph/ops.ts";
 import { toGraph } from "../lib/graph/parse.ts";
-import { reorder, schedule } from "../lib/graph/traverse.ts";
+import { reorder, schedule, simplify } from "../lib/graph/traverse.ts";
 import { emptyGraph, type Graph, type IngredientNode } from "../lib/graph/types.ts";
 import { validate } from "../lib/graph/validate.ts";
 import { writeRecipe } from "../lib/graph/write.ts";
@@ -57,7 +57,10 @@ test("one ingredient split between two actions", () => {
   const batter = applyAction(start, "mix", ["Sugar", "Flour"]);
   const frosting = applyAction(batter.graph, "whip", ["Sugar", "Butter"]);
   let graph: Graph = frosting.graph;
-  assert.ok(validate(graph).some((p) => /how much/.test(p.message)));
+  // Nothing said: the sugar is shared equally.
+  assert.ok(!validate(graph).some((p) => /how much/.test(p.message)));
+  assert.match(writeRecipe(graph).quick.map((s) => s.text).join(" "), /50 g sugar.*50 g sugar/);
+  assert.match(writeRecipe(graph, { factor: 2 }).quick.map((s) => s.text).join(" "), /100 g sugar.*100 g sugar/);
 
   const [first, second] = graph.edges.filter((e) => e.from === "Sugar");
   graph = updateEdge(graph, first.id, { portion: { amount: 60, unit: "g" } });
@@ -105,4 +108,30 @@ test("independent branches can be reordered, dependent ones cannot", () => {
   const order = reorder(graph, "dip", -1)!;
   assert.deepEqual(schedule({ ...graph, order }).map((a) => a.id).slice(0, 3), ["whip", "dip", "fold"]);
   assert.equal(reorder(graph, "fold", -1), null);
+});
+
+test("removing a step hands its inputs to the step that used its result", () => {
+  const graph = tiramisu();
+  const next = dropStep(graph, "fold");
+  assert.deepEqual(schedule(next).map((a) => a.action), ["whip", "dip", "layer", "refrigerate", "dust"]);
+  assert.ok(next.edges.some((e) => e.from === "mascarpone" && e.to === "layer"));
+  assert.ok(next.edges.some((e) => e.from === "cream" && e.to === "layer"));
+});
+
+test("steps can be written one per action", () => {
+  const graph = tiramisu();
+  assert.equal(writeRecipe(graph, { group: false }).quick.length, schedule(graph).length);
+});
+
+test("an ingredient with no amount is shared in words", () => {
+  const start = withItems(item("Salt"), item("Flour"), item("Butter"));
+  const first = applyAction(start, "mix", ["Salt", "Flour"]);
+  const second = applyAction(first.graph, "whip", ["Salt", "Butter"]);
+  assert.match(writeRecipe(second.graph).quick[0].text, /half the salt/i);
+});
+
+test("the simplified diagram drops in-between results but keeps the dish", () => {
+  const shown = simplify(tiramisu());
+  assert.deepEqual(shown.nodes.filter((n) => n.kind === "prep").map((n) => n.id), ["dish"]);
+  assert.ok(shown.edges.some((e) => e.from === "whip" && e.to === "fold"));
 });

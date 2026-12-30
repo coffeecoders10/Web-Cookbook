@@ -51,6 +51,8 @@ export type Use = {
   split: boolean;
   /** Worked out from a ratio, not typed. */
   derived: boolean;
+  /** An even share, because the cook did not say how much. */
+  even?: boolean;
 };
 
 export type Problem = { level: "error" | "warn"; nodeId: string; message: string };
@@ -104,8 +106,15 @@ export function measure(graph: Graph, index = indexGraph(graph)): Measures {
       const portion = left > whole * 0.001 ? { amount: left, unit: total?.unit ?? "%" } : null;
       if (!portion) problems.push({ level: "error", nodeId: node.id, message: `Nothing is left of ${label(index, node.id).toLowerCase()} for every step that uses it.` });
       uses.set(rest[0].id, { portion, split: true, derived: false });
+    } else if (split && rest.length > 1 && comparable && rest.every((e) => !e.part)) {
+      // Unless the cook says otherwise, what is left is shared equally.
+      const each = (whole - taken) / rest.length;
+      const portion = each > whole * 0.001 ? { amount: each, unit: total?.unit ?? "%" } : null;
+      if (!portion) problems.push({ level: "error", nodeId: node.id, message: `Nothing is left of ${label(index, node.id).toLowerCase()} for every step that uses it.` });
+      for (const edge of rest) uses.set(edge.id, { portion, split: true, derived: false, even: true });
     } else {
       for (const edge of rest) uses.set(edge.id, { portion: !split && total ? total : null, split, derived: false });
+      // Shares in a ratio are worked out below; a mix of the two cannot be guessed.
       if (split && rest.length > 1 && !rest.every((e) => e.part)) {
         problems.push({ level: "warn", nodeId: node.id, message: `${label(index, node.id)} goes into ${out.length} steps. Say how much each one takes.` });
       }

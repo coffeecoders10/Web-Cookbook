@@ -1,28 +1,26 @@
-/* Enamelware: cool white and cobalt by day, navy iron by night. See DESIGN.md. */
+/* Stoneware: a clay ground, oat-glazed surfaces, brown and grey-sage glazes. See DESIGN.md. */
 :root {
   color-scheme: light dark;
 
-  --paper: light-dark(#fbfcfe, #131828);
-  --raised: light-dark(#ffffff, #1b2134);
-  --wash: light-dark(#eef1f9, #20273d);
-  --rule: light-dark(#dbe0ec, #2b3350);
-  --edge: light-dark(#7d879f, #6c769a);
-  --ink: light-dark(#151b2d, #e6e9f3);
-  --ink-soft: light-dark(#4f5872, #a9b1c9);
-  --cobalt: light-dark(#1d3da8, #a3b6ff);
-  --cobalt-strong: light-dark(#152d80, #c0ccff);
-  --on-cobalt: light-dark(#ffffff, #111730);
-  --danger: light-dark(#a4251c, #ff9e93);
-  --caution: light-dark(#8a5300, #f2c14e);
-  /* Selection: the yellow of a kitchen timer, distinct from the cobalt nodes. */
-  --mark: light-dark(#d98e04, #ffc94a);
+  --ground: light-dark(#cdbfae, #1a1512);
+  --card: light-dark(#efe9e0, #29221d);
+  --inset: light-dark(#e3dacd, #362d26);
+  --ink: light-dark(#2e2620, #f0e8de);
+  --ink-soft: light-dark(#63564b, #bcae9f);
+  --line: light-dark(#d5c9b9, #453a32);
+  --edge: light-dark(#85766a, #8a7a6d);
+  --accent: light-dark(#7a4a2b, #d99a70);
+  --on-accent: light-dark(#fbf6ef, #221208);
+  --sage: light-dark(#7d9184, #9db5a6);
+  --on-sage: #151a16;
+  --danger: light-dark(#8f1c17, #ff9e93);
+  --caution: light-dark(#6b3f00, #efc267);
 
-  --serif: var(--font-display), Georgia, serif;
+  --display: var(--font-display), system-ui, sans-serif;
   --sans: var(--font-body), system-ui, sans-serif;
-
-  --measure: 68ch;
-  --gutter: clamp(1.25rem, 5vw, 3rem);
-  --radius: 6px;
+  --gutter: clamp(0.75rem, 4vw, 2.5rem);
+  --radius: 24px;
+  --shadow: 0 8px 22px -12px rgb(46 30 18 / 0.4);
 }
 
 :root[data-theme="light"] { color-scheme: light; }
@@ -30,34 +28,46 @@
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background: var(--ground); }
 
 body {
+  --link: var(--ink);
+  --primary: var(--accent);
+  --on-primary: var(--on-accent);
+  --focus: var(--ink);
   min-height: 100dvh;
-  background: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 1.0625rem;
-  line-height: 1.55;
+  font-size: 1.125rem;
+  line-height: 1.5;
   overflow-wrap: break-word;
-  accent-color: var(--cobalt);
-  caret-color: var(--cobalt);
+  overflow-x: clip;
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+}
+.card {
+  --link: var(--accent);
+  --focus: var(--accent);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
-::selection { background: var(--cobalt); color: var(--on-cobalt); }
+::selection { background: var(--sage); color: var(--on-sage); }
 
-h1, h2, h3 { font-family: var(--serif); font-weight: 400; line-height: 1.15; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--display); font-weight: 650; line-height: 1.1; text-wrap: balance; }
 
 ul, ol { list-style: none; }
 
-a { color: var(--cobalt); text-underline-offset: 0.2em; }
+a { color: var(--link); text-underline-offset: 0.2em; }
 
-button, input, textarea { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
 
 button { cursor: pointer; background: none; border: 0; touch-action: manipulation; }
 button:disabled { cursor: default; opacity: 0.4; }
 
-:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* ---- shared primitives ---- */
 
@@ -67,21 +77,20 @@ button:disabled { cursor: default; opacity: 0.4; }
   justify-content: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  padding: 0 1.25rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  font-weight: 600;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 150ms ease-out;
+  transition: background-color 150ms ease-out, filter 150ms ease-out;
 }
-.button { background: var(--cobalt); color: var(--on-cobalt); }
-.button:hover:not(:disabled) { background: var(--cobalt-strong); }
-.button-quiet { color: var(--cobalt); padding: 0 0.75rem; }
-.button-quiet:hover:not(:disabled) { background: var(--wash); }
+.button { background: var(--primary); color: var(--on-primary); }
+.button:hover:not(:disabled) { filter: brightness(1.1); }
+.button-quiet { color: var(--link); padding: 0 0.75rem; }
+.button-quiet:hover:not(:disabled), .button-danger:hover:not(:disabled) { background: color-mix(in srgb, currentcolor 13%, transparent); }
 .button-danger { color: var(--danger); padding: 0 0.75rem; }
-.button-danger:hover:not(:disabled) { background: var(--wash); }
 
 .icon-button {
   display: inline-grid;
@@ -89,29 +98,27 @@ button:disabled { cursor: default; opacity: 0.4; }
   flex: none;
   width: 2.75rem;
   height: 2.75rem;
-  border-radius: var(--radius);
-  color: var(--ink-soft);
+  border-radius: 999px;
 }
-.icon-button:hover:not(:disabled) { background: var(--wash); color: var(--ink); }
-.icon-button[aria-pressed="true"], .icon-button[aria-expanded="true"] { color: var(--cobalt); }
+.icon-button:hover:not(:disabled) { background: color-mix(in srgb, currentcolor 13%, transparent); }
+.icon-button[aria-pressed="true"], .icon-button[aria-expanded="true"] { color: var(--link); }
 
 .field {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  background: var(--raised);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  border: 1.5px solid var(--edge);
+  border-radius: 14px;
   font-size: max(1rem, 1em); /* below 16px iOS zooms on focus */
 }
 .field::placeholder { color: var(--ink-soft); }
 textarea.field { resize: vertical; field-sizing: content; line-height: 1.5; }
 
-.label { display: block; font-weight: 600; margin-bottom: 0.375rem; }
-
-.error { color: var(--danger); font-weight: 600; }
-
-.muted { color: var(--ink-soft); }
+.label { display: block; font-weight: 700; margin-bottom: 0.375rem; }
+.error { color: var(--danger); font-weight: 700; }
+.card .muted { color: var(--ink-soft); }
 
 .visually-hidden {
   position: absolute;
@@ -124,21 +131,45 @@ textarea.field { resize: vertical; field-sizing: content; line-height: 1.5; }
 
 .page {
   width: 100%;
-  max-width: 68rem;
+  max-width: 76rem;
   margin: 0 auto;
-  padding: 1.5rem var(--gutter) 7rem;
+  padding: 1rem var(--gutter) 6rem;
 }
 
-/* Radix menus and dialogs render in a portal. */
-.menu {
-  min-width: 12rem;
-  padding: 0.375rem;
-  background: var(--raised);
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px light-dark(rgb(21 27 45 / 0.12), rgb(0 0 0 / 0.45));
-  z-index: 20;
+/* ---- glazes and pills ---- */
+
+[data-tone="0"] { --tone: #dfae8b; }
+[data-tone="1"] { --tone: #b5c7ba; }
+[data-tone="2"] { --tone: #e3c98c; }
+[data-tone="3"] { --tone: #d9c3a9; }
+[data-tone="4"] { --tone: #c5c795; }
+[data-tone="5"] { --tone: #e3bba9; }
+
+.tab {
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border-radius: 999px;
+  background: var(--tone, var(--card));
+  color: #2e2620;
+  font-weight: 700;
+  white-space: nowrap;
 }
+.tab:not([data-tone]) { color: var(--ink); }
+.tab[aria-pressed="true"], .tab[data-state="on"] { background: var(--accent); color: var(--on-accent); }
+
+.segmented { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; background: var(--inset); border-radius: 999px; }
+.segmented button { min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; font-weight: 600; }
+.segmented button[data-state="on"] { background: var(--accent); color: var(--on-accent); }
+
+/* A drawing sits on a dab of glaze. */
+.card-art { flex: none; fill: none; stroke: #2e2620; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; background: var(--tone); border-radius: 42% 58% 50% 50% / 52% 46% 54% 48%; padding: 6px; }
+.card-art .fill { fill: #fbf8f3; }
+
+/* The head of a panel: a title over a short stroke of sage glaze. */
+.card-head::after { content: ""; display: block; width: 4rem; height: 6px; margin-top: 0.625rem; border-radius: 999px; background: var(--sage); }
+
+/* Radix menus and dialogs render in a portal. */
+.menu { min-width: 12rem; padding: 0.375rem; z-index: 20; }
 .menu-label { padding: 0.5rem 0.75rem 0.25rem; color: var(--ink-soft); font-size: 0.9375rem; }
 .menu-item {
   display: flex;
@@ -147,14 +178,14 @@ textarea.field { resize: vertical; field-sizing: content; line-height: 1.5; }
   gap: 1rem;
   min-height: 2.75rem;
   padding: 0 0.75rem;
-  border-radius: var(--radius);
+  border-radius: 14px;
   cursor: pointer;
   user-select: none;
 }
-.menu-item[data-highlighted] { background: var(--wash); outline: none; }
-.menu-separator { height: 1px; margin: 0.375rem 0; background: var(--rule); }
+.menu-item[data-highlighted] { background: var(--inset); outline: none; }
+.menu-separator { height: 1px; margin: 0.375rem 0; background: var(--line); }
 
-.overlay { position: fixed; inset: 0; z-index: 30; background: rgb(8 11 22 / 0.55); }
+.overlay { position: fixed; inset: 0; z-index: 30; background: rgb(28 18 10 / 0.6); }
 .dialog {
   position: fixed;
   z-index: 31;
@@ -163,8 +194,6 @@ textarea.field { resize: vertical; field-sizing: content; line-height: 1.5; }
   translate: -50% -50%;
   width: min(26rem, calc(100vw - 2rem));
   padding: 1.5rem;
-  background: var(--raised);
-  border-radius: 12px;
 }
 .dialog h2 { font-size: 1.5rem; margin-bottom: 0.5rem; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 1.5rem; }
@@ -176,4 +205,7 @@ textarea.field { resize: vertical; field-sizing: content; line-height: 1.5; }
 @media print {
   .no-print { display: none !important; }
   :root { color-scheme: light !important; }
+  html { background: #fff; }
+  body { color: #000; }
+  .card { box-shadow: none; }
 }

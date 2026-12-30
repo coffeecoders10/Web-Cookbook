@@ -1,23 +1,23 @@
 .canvas {
   width: 100%;
   height: 100%;
-  --xy-background-color: var(--paper);
-  --xy-background-pattern-color: var(--rule);
+  --xy-background-color: var(--card);
+  --xy-background-pattern-color: var(--line);
   --xy-edge-stroke: var(--edge);
   --xy-edge-stroke-width: 1.5;
-  --xy-edge-stroke-selected: var(--cobalt);
-  --xy-connectionline-stroke: var(--cobalt);
-  --xy-edge-label-background-color: var(--paper);
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-connectionline-stroke: var(--accent);
+  --xy-edge-label-background-color: var(--card);
   --xy-edge-label-color: var(--ink);
-  --xy-controls-button-background-color: var(--raised);
-  --xy-controls-button-background-color-hover: var(--wash);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--inset);
   --xy-controls-button-color: var(--ink);
-  --xy-controls-button-border-color: var(--rule);
+  --xy-controls-button-border-color: var(--line);
   --xy-controls-button-color-hover: var(--ink);
   --xy-attribution-background-color: transparent;
 }
 .canvas :global(.react-flow__attribution a) { color: var(--ink-soft); }
-.canvas :global(.react-flow__node:focus-visible) { outline: 2px solid var(--cobalt); outline-offset: 6px; border-radius: 10px; }
+.canvas :global(.react-flow__node:focus-visible) { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 10px; }
 .canvas :global(.react-flow__edge.selected .react-flow__edge-path) { stroke-width: 3; }
 .canvas :global(.react-flow__edge-text) { font-size: 12px; font-weight: 700; }
 .canvas :global(.react-flow__controls-button) { width: 2rem; height: 2rem; }
@@ -25,6 +25,7 @@
   .canvas :global(.react-flow__controls-button) { width: 2.75rem; height: 2.75rem; }
 }
 
+/* Shape says what a thing is: a light tile goes in, a brown pill is done to it, a sage block comes out. */
 .card {
   position: relative;
   display: flex;
@@ -36,47 +37,30 @@
   padding: 0 0.875rem;
   text-align: center;
   line-height: 1.2;
-  border: 1.5px solid var(--edge);
+  color: #2e2620;
+  border: 1.5px solid #85766a;
 }
 .title, .detail { max-width: 100%; overflow: hidden; }
-.title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.detail { white-space: nowrap; text-overflow: ellipsis; }
-.title { font-size: 0.9375rem; font-weight: 700; }
-.detail { font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 0.9375rem; font-weight: 700; }
+.detail { white-space: nowrap; text-overflow: ellipsis; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 
-.ingredient { border-radius: 999px; background: var(--raised); }
-.ingredient .detail { color: var(--ink-soft); }
+.ingredient { border-radius: 14px; background: #fbf8f3; }
 
-.action { border-radius: 8px; background: var(--cobalt); border-color: var(--cobalt); color: var(--on-cobalt); }
-.action .title { font-family: var(--serif); font-weight: 400; font-size: 1.125rem; }
+.action { border-radius: 999px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.action .title { font-family: var(--display); font-size: 1.0625rem; }
 
-/* A bowl: flat rim, round belly. */
-.prep { border-radius: 8px 8px 34px 34px; border-top-width: 4px; border-color: var(--cobalt); background: var(--wash); }
-.prep .title { font-family: var(--serif); font-weight: 400; font-size: 1.0625rem; }
+.prep { border-radius: 12px 12px 26px 26px; background: #b5c7ba; border-color: #6d8375; }
+.prep .title { font-family: var(--display); font-size: 1.0625rem; }
 
-/* An enamel plate with its blue rim. */
-.plate { border-radius: 999px; background: var(--raised); border: 3px solid var(--cobalt); box-shadow: 0 0 0 3px var(--raised), 0 0 0 4.5px var(--cobalt); }
-.plate .title { font-family: var(--serif); font-weight: 400; font-size: 1.25rem; }
-.plate .detail { color: var(--ink-soft); }
+/* The finished dish: ochre glaze with a rim. */
+.plate { border-radius: 999px; background: #e3c98c; border: 3px solid #7a4a2b; }
+.plate .title { font-family: var(--display); font-size: 1.25rem; }
 
-.card[data-selected] { outline: 3px solid var(--mark); outline-offset: 5px; }
+.card[data-selected] { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--ink); }
 
-.flag {
-  position: absolute;
-  top: -8px;
-  right: -4px;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: var(--danger);
-  color: var(--paper);
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
+.flag { position: absolute; top: -8px; right: -4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: #8f1c17; color: #fff; font-size: 0.8125rem; font-weight: 700; }
 
-.card .handle { width: 12px; height: 12px; background: var(--raised); border: 2px solid var(--cobalt); }
+.card .handle { width: 12px; height: 12px; background: var(--card); border: 2px solid var(--accent); }
 /* A generous target around a small dot. */
 .card .handle::after { content: ""; position: absolute; inset: -12px; border-radius: 999px; }
 .card .hidden { opacity: 0; pointer-events: none; }
@@ -86,3 +70,12 @@
   .card:not([data-selected]) .handle { pointer-events: none; }
   .card .handle::after { inset: -6px; }
 }
+
+.simplify { min-height: 2.75rem; padding: 0 1rem; border: 1.5px solid var(--accent); border-radius: 14px; background: var(--card); color: var(--accent); font-weight: 700; }
+.simplify[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+/* Connector dots mean nothing where nothing can be connected. */
+.card[data-readonly] .handle { opacity: 0; }
+
+.reading :global(.react-flow__pane) { cursor: inherit; touch-action: auto; }
+.reading :global(.react-flow__node) { cursor: inherit; }

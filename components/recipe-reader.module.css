@@ -1,19 +1,39 @@
-.top { display: flex; justify-content: space-between; align-items: center; margin: -0.5rem -0.6rem 0; }
-.back { gap: 0.25rem; }
-.actions { display: flex; }
+.single { max-width: 58rem; margin: 0 auto; }
+/* Side by side takes the whole screen: the diagram needs every pixel to stay readable. */
+.spread { margin-inline: calc(50% - 50vw + var(--gutter)); }
 
-.header { margin: 1rem 0 1.25rem; }
-.title { font-size: clamp(2.25rem, 8vw, 3.75rem); letter-spacing: -0.02em; margin-bottom: 0.25rem; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.25rem; margin-bottom: 1rem; }
+.back { gap: 0.25rem; margin-left: -0.5rem; }
+.actions { display: flex; flex-wrap: wrap; }
+.alert { padding: 0.75rem 1rem; margin-bottom: 1rem; }
 
-.controls {
-  display: flex;
-  padding-bottom: 1rem;
-  border-bottom: 2px solid var(--ink);
-}
-.views { display: inline-flex; padding: 3px; gap: 3px; background: var(--wash); border-radius: 8px; }
-.view { min-height: 2.5rem; padding: 0 1.125rem; border-radius: var(--radius); color: var(--ink-soft); font-weight: 600; }
-.view[data-state="on"] { background: var(--cobalt); color: var(--on-cobalt); }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.875rem; }
 
+.sheet { padding: clamp(1rem, 3.5vw, 2rem); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 0.5rem; }
+.head h1 { font-size: clamp(2.25rem, 7vw, 3.5rem); }
+.art { width: clamp(4rem, 14vw, 5.5rem); aspect-ratio: 1; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
 .notice { margin-top: 1rem; color: var(--ink-soft); }
-.body { margin-top: 1.75rem; }
-.graph { height: min(70dvh, 44rem); min-height: 22rem; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+
+.panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; margin-top: 1.5rem; }
+.spread .panes { grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr); align-items: start; }
+.words { min-width: 0; }
+.printOnly { display: none; }
+.board { min-width: 0; }
+.spread .board { position: sticky; top: 1rem; }
+/* Fills the width it is given and scrolls up and down inside itself. */
+.graph { max-height: calc(100dvh - 2rem); min-height: 20rem; overflow: auto; background: var(--inset); border-radius: 18px; }
+
+/* A hand to pick the diagram up with. Touch screens have no cursor and simply swipe. */
+.graph { cursor: grab; }
+.graph[data-dragging] { cursor: grabbing; user-select: none; }
+
+@media print {
+  .spread { margin: 0; }
+  .printOnly { display: block; }
+  .panes { display: block; }
+  .sheet { padding: 0; }
+  .art { display: none; }
+}

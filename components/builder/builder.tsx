@@ -6,6 +6,7 @@ import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { AlertDialog, Popover, ToggleGroup } from "radix-ui";
 import { BookOpen, ChevronLeft, CircleCheck, CircleDot, Copy, LayoutGrid, Plus, Redo2, SlidersHorizontal, Trash2, Undo2, X } from "lucide-react";
+import { addToLibrary } from "@/lib/actions/library";
 import { saveRecipe, type Saved } from "@/lib/actions/recipes";
 import { tiramisu } from "@/lib/graph/example";
 import { history, startHistory } from "@/lib/graph/history";
@@ -17,11 +18,13 @@ import { validate } from "@/lib/graph/validate";
 import { writeRecipe } from "@/lib/graph/write";
 import { actionDef } from "@/lib/library/actions";
 import { INGREDIENT_BY_ID } from "@/lib/library/ingredients";
+import { cleanName, isKnown, type Custom, type Kind } from "@/lib/library/custom";
 import { LIMITS, type Original } from "@/lib/recipes/types";
 import { Servings } from "../servings";
 import { WrittenRecipe } from "../written-recipe";
 import { Inspector, nodeName } from "./inspector";
-import { ActionList, Library } from "./library";
+import { ActionList, Library, SharedWords } from "./library";
+import { SimpleEditor } from "./simple-editor";
 import styles from "./builder.module.css";
 
 const Canvas = dynamic(() => import("../graph/canvas"), {
@@ -51,7 +54,9 @@ type Props = {
   saved?: Saved;
   initial?: BuilderDoc;
   example?: boolean;
-  custom: string[];
+  custom: Custom;
+  /** Not signed in: free to try the builder, not to save. */
+  visitor?: boolean;
   /** Text of a recipe being rebuilt as a graph. */
   original?: Original | null;
 };
@@ -62,7 +67,7 @@ export function Builder(props: Props) {
   return <Editor key={bfcacheId} {...props} />;
 }
 
-function Editor({ saved: savedProp, initial, example, custom, original }: Props) {
+function Editor({ saved: savedProp, initial, example, custom, original, visitor }: Props) {
   const router = useRouter();
   const [state, dispatch] = useReducer(history<BuilderDoc>, undefined, () =>
     startHistory(initial ?? (example ? exampleDoc() : blankDoc())),
@@ -83,7 +88,30 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
   const [detailed, setDetailed] = useState(false);
   const [confirm, setConfirm] = useState<"replace" | "open" | "leave" | null>(null);
   const [picker, setPicker] = useState(false);
+  const [leaveTo, setLeaveTo] = useState("/");
   const [fit, setFit] = useState(0);
+  // The diagram is how a recipe is built; the plain form is there for those who prefer it.
+  const [diagram, setDiagram] = useState(true);
+
+  // Added words show at once; the server keeps them for everyone.
+  const [words, setWords] = useState(custom);
+  const addWord = async (kind: Kind, name: string) => {
+    const clean = cleanName(kind, name);
+    if (!clean || isKnown(kind, clean, words)) return;
+    const key = kind === "action" ? "actions" : "ingredients";
+    setWords((w) => ({ ...w, [key]: [...w[key], clean] }));
+    if (visitor) {
+      setError(`Sign in to add “${clean}” for everyone.`);
+      return;
+    }
+    try {
+      const failure = await addToLibrary(kind, clean);
+      if (failure) setError(failure.error);
+    } catch (e) {
+      unstable_rethrow(e);
+      setError(`Couldn’t save “${clean}” for everyone. Check your connection and try again.`);
+    }
+  };
 
   // Undo can remove what was selected.
   const index = useMemo(() => indexGraph(graph), [graph]);
@@ -177,6 +205,10 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
 
   const save = () => {
     if (saving) return;
+    if (visitor) {
+      setError("Sign in to save recipes.");
+      return;
+    }
     if (!doc.title.trim()) {
       setError("Give the recipe a name.");
       document.getElementById("recipe-title")?.focus();
@@ -236,13 +268,14 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
   const showInspector = single && panel === "selected";
 
   return (
-    <div className={styles.builder}>
+    <SharedWords value={{ words, add: addWord }}>
+    <div className={diagram ? styles.builder : `${styles.builder} ${styles.plain}`}>
       <header className={styles.bar}>
         <Link
           href="/"
           className="icon-button"
-          aria-label="Back to cookbook"
-          onNavigate={(e) => { if (dirty) { e.preventDefault(); setConfirm("leave"); } }}
+          aria-label="Back to all recipes"
+          onNavigate={(e) => { if (dirty) { e.preventDefault(); setLeaveTo("/"); setConfirm("leave"); } }}
         >
           <ChevronLeft size={22} aria-hidden />
         </Link>
@@ -260,14 +293,22 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
         <div className={styles.tools}>
           <button className="icon-button" onClick={() => dispatch({ type: "undo" })} disabled={!state.past.length} aria-label="Undo" title="Undo (Ctrl+Z)"><Undo2 size={20} aria-hidden /></button>
           <button className="icon-button" onClick={() => dispatch({ type: "redo" })} disabled={!state.future.length} aria-label="Redo" title="Redo (Ctrl+Y)"><Redo2 size={20} aria-hidden /></button>
-          <button className={`icon-button ${styles.wide}`} onClick={tidy} disabled={!graph.nodes.length} aria-label="Tidy up the graph" title="Tidy up"><LayoutGrid size={20} aria-hidden /></button>
+          {diagram && <button className={`icon-button ${styles.wide}`} onClick={tidy} disabled={!graph.nodes.length} aria-label="Tidy up the graph" title="Tidy up"><LayoutGrid size={20} aria-hidden /></button>}
           <button className={`button-quiet ${styles.example}`} onClick={askExample}>Example</button>
-          <Checks problems={problems} empty={!graph.nodes.length} onPick={(id) => id && select([id])} />
-          {saved && !dirty ? (
+          {diagram && <Checks problems={problems} empty={!graph.nodes.length} onPick={(id) => id && select([id])} />}
+          {visitor ? (
+            <Link
+              href="/login"
+              className={`button ${styles.save}`}
+              onNavigate={(e) => { if (dirty) { e.preventDefault(); setLeaveTo("/login"); setConfirm("leave"); } }}
+            >
+              Sign in to save
+            </Link>
+          ) : saved && !dirty ? (
             <Link href={`/recipes/${saved.id}`} className={`button ${styles.save}`}>View recipe</Link>
           ) : (
             <button className={`button ${styles.save}`} onClick={save} disabled={saving}>
-              {saving ? "Saving…" : problems.length || !graph.nodes.length ? "Save draft" : "Save"}
+              {saving ? "Saving…" : "Save"}
             </button>
           )}
         </div>
@@ -280,13 +321,42 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
         </p>
       )}
 
+      <div className={styles.mode}>
+        <span>{diagram ? "Building as a diagram. You can save and finish later." : "Fill in what you know. You can save and finish later."}</span>
+        <button type="button" className="button-quiet" onClick={() => { setDiagram(!diagram); select([]); setSheet(null); }}>
+          {diagram ? "Use the simple form" : "Back to the diagram"}
+        </button>
+      </div>
+
+      {!diagram && (
+        <div className={styles.form}>
+          <SimpleEditor graph={graph} edit={edit} />
+          <details className={styles.extra}>
+            <summary>Servings, labels and notes</summary>
+            <div>
+              <div className={styles.servings}><span>Amounts are for</span><Servings value={doc.servings} onChange={(servings) => patch({ servings }, "servings")} /></div>
+              <label>Labels<input className="field" value={doc.tags} placeholder="Dessert, Italian" maxLength={400} onChange={(e) => patch({ tags: e.target.value }, "tags")} /></label>
+              <label>Notes<textarea className="field" rows={3} value={doc.notes} maxLength={LIMITS.notes} onChange={(e) => patch({ notes: e.target.value }, "notes")} /></label>
+            </div>
+          </details>
+          {original && original.steps.length > 0 && (
+            <section className={styles.extra}>
+              <h2>Your written steps</h2>
+              <ol>{original.steps.map((s) => <li key={s.id}>{s.text}{s.detail && ` ${s.detail}`}</li>)}</ol>
+            </section>
+          )}
+        </div>
+      )}
+
+      {diagram && (
+      <>
       <div className={styles.work}>
-        <aside className={`${styles.library} ${sheet === "add" ? styles.open : ""}`} aria-label="Add to recipe">
+        <aside className={`card ${styles.library} ${sheet === "add" ? styles.open : ""}`} aria-label="Add to recipe">
           <SheetHead title="Add" onClose={() => setSheet(null)} />
-          <Library custom={custom} target={target} onIngredient={addItem} onAction={act} />
+          <Library target={target} onIngredient={addItem} onAction={act} />
         </aside>
 
-        <div className={styles.stage}>
+        <div className={`card ${styles.stage}`}>
           <Canvas
             graph={graph}
             positions={doc.positions}
@@ -322,7 +392,7 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
           )}
 
           {(selected.length > 0 || edgeId) && (
-            <div className={styles.selection} role="toolbar" aria-label="Selection">
+            <div className={`card ${styles.selection}`} role="toolbar" aria-label="Selection">
               <span className={styles.what} role="status">{edgeId ? "Connection" : selected.length === 1 ? names[0] : `${selected.length} selected`}</span>
               {materials.length > 0 && (
                 <>
@@ -332,7 +402,7 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
                   <Popover.Root open={picker} onOpenChange={setPicker}>
                     <Popover.Trigger className={styles.verb}>More…</Popover.Trigger>
                     <Popover.Portal>
-                      <Popover.Content className={`menu ${styles.picker}`} side="top" sideOffset={8} collisionPadding={8} aria-label="Choose an action">
+                      <Popover.Content className={`menu card ${styles.picker}`} side="top" sideOffset={8} collisionPadding={8} aria-label="Choose an action">
                         <ActionList onPick={act} autoFocusSearch />
                       </Popover.Content>
                     </Popover.Portal>
@@ -349,7 +419,7 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
           )}
         </div>
 
-        <aside className={`${styles.side} ${sheet === "edit" || sheet === "recipe" ? styles.open : ""}`} aria-label={showInspector ? "Details" : "Written recipe"}>
+        <aside className={`card ${styles.side} ${sheet === "edit" || sheet === "recipe" ? styles.open : ""}`} aria-label={showInspector ? "Details" : "Written recipe"}>
           <SheetHead title={sheet === "edit" ? "Details" : "Recipe"} onClose={() => setSheet(null)} />
           <div className={styles.scroll}>
             {single && sheet !== "recipe" && (
@@ -401,11 +471,13 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
         <button className="button-quiet" onClick={() => { setPanel("recipe"); setSheet(sheet === "recipe" ? null : "recipe"); }} aria-expanded={sheet === "recipe"}><BookOpen size={20} aria-hidden /> Recipe</button>
         <button className="button-quiet" onClick={tidy} disabled={!graph.nodes.length}><LayoutGrid size={20} aria-hidden /> Tidy</button>
       </nav>
+      </>
+      )}
 
       <AlertDialog.Root open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="overlay" />
-          <AlertDialog.Content className="dialog">
+          <AlertDialog.Content className="dialog card">
             <AlertDialog.Title asChild>
               <h2>{confirm === "leave" ? "Leave without saving?" : confirm === "open" ? "Open the example?" : "Replace what’s on the canvas?"}</h2>
             </AlertDialog.Title>
@@ -423,7 +495,7 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
               <AlertDialog.Action
                 className="button"
                 onClick={() => {
-                  if (confirm === "leave") router.push("/");
+                  if (confirm === "leave") router.push(leaveTo);
                   else if (confirm === "open") router.push(`/recipes/new?example=${Date.now()}`);
                   else loadExample();
                 }}
@@ -435,6 +507,7 @@ function Editor({ saved: savedProp, initial, example, custom, original }: Props)
         </AlertDialog.Portal>
       </AlertDialog.Root>
     </div>
+    </SharedWords>
   );
 }
 
@@ -457,7 +530,7 @@ function Checks({ problems, empty, onPick }: { problems: ReturnType<typeof valid
         {problems.length ? <><CircleDot size={20} aria-hidden /><span aria-hidden>{problems.length}</span></> : <CircleCheck size={20} aria-hidden />}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className={`menu ${styles.problems}`} align="end" sideOffset={6} collisionPadding={8}>
+        <Popover.Content className={`menu card ${styles.problems}`} align="end" sideOffset={6} collisionPadding={8}>
           {problems.length === 0 ? (
             <p>Every ingredient finds its way into the dish. This checks the structure only, not taste or food safety.</p>
           ) : (

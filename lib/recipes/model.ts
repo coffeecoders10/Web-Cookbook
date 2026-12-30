@@ -57,8 +57,11 @@ const toStep = (v: unknown, i: number): Step[] => {
   return short ? [{ id: text(v.id, 64) || `s${i}`, text: short, detail: text(v.detail, LIMITS.long) }] : [];
 };
 
-/** Read one stored recipe. Returns null if it is not recognisably a recipe. */
-export function toRecipe(v: unknown): Recipe | null {
+/**
+ * Read one stored recipe, as seen by `viewerId` (null for a visitor).
+ * Returns null if it is not recognisably a recipe.
+ */
+export function toRecipe(v: unknown, viewerId: string | null = null): Recipe | null {
   if (!isObject(v)) return null;
   const id = text(v.id, 64);
   const title = text(v.title, LIMITS.title);
@@ -73,7 +76,8 @@ export function toRecipe(v: unknown): Recipe | null {
     servings: clampServings(v.servings),
     notes: text(v.notes, LIMITS.notes),
     tags: cleanTags(v.tags),
-    favorite: v.favorite === true,
+    favorite: viewerId !== null && list(v.favoritedBy).includes(viewerId),
+    mine: viewerId !== null && v.ownerId === viewerId,
     createdAt: text(v.createdAt, 40),
     updatedAt: text(v.updatedAt, 40),
     graph: isObject(v.graph) ? toGraph(v.graph) : null,

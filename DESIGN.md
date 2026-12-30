@@ -1,46 +1,104 @@
-# Design
+---
+name: Cookbook
+description: Stoneware. A calm, soft place to cook from.
+colors:
+  ground: "#cdbfae"
+  ground-night: "#1a1512"
+  surface: "#efe9e0"
+  surface-night: "#29221d"
+  inset: "#e3dacd"
+  ink: "#2e2620"
+  ink-soft: "#63564b"
+  line: "#d5c9b9"
+  brown-glaze: "#7a4a2b"
+  brown-glaze-night: "#d99a70"
+  sage: "#7d9184"
+typography:
+  display:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "3.5rem"
+    fontWeight: 650
+    lineHeight: 1.1
+  body:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    lineHeight: 1.5
+  step:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "1.3125rem"
+    lineHeight: 1.45
+rounded:
+  field: "14px"
+  surface: "24px"
+  pill: "999px"
+components:
+  button-primary:
+    backgroundColor: "{colors.brown-glaze}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.pill}"
+    height: "2.75rem"
+  surface:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.surface}"
+---
 
-**Enamelware.** Cool white with cobalt, like enamel cookware by day; navy iron by night.
-The home screen is the index at the back of a cookbook: A to Z, letters in the margin.
+# Design System: Cookbook
 
-## Color (tokens in `app/globals.css`, each a `light-dark()` pair)
+## Overview
 
-| Token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| `--paper` | `#fbfcfe` | `#131828` | page |
-| `--raised` | `#ffffff` | `#1b2134` | fields, menus, dialog |
-| `--wash` | `#eef1f9` | `#20273d` | hover, grouped controls |
-| `--ink` / `--ink-soft` | `#151b2d` / `#4f5872` | `#e6e9f3` / `#a9b1c9` | text |
-| `--cobalt` | `#1d3da8` | `#a3b6ff` | actions, step numbers, index letters |
-| `--caution` | `#8a5300` | `#f2c14e` | unfinished-work checks |
-| `--mark` | `#d98e04` | `#ffc94a` | selection outline on the canvas |
-| `--danger` | `#a4251c` | `#ff9e93` | delete, errors |
+**Creative North Star: "Stoneware"**
 
-## Type
+Handmade ceramics on a kitchen table: a clay ground, oat-glazed surfaces that hold
+everything read, brown and grey-sage glazes, and soft rounded shapes. Minimal and warm.
 
-- **Young Serif:** recipe names, headings, step numbers.
-- **Atkinson Hyperlegible Next:** everything read at a glance. Steps are 1.31rem.
+## Colors
 
-## Graph nodes
+Tokens are `light-dark()` pairs in `app/globals.css`; the theme follows the device.
 
-Shape and fill say what a thing is, so colour is never the only cue.
+- **Ground** clay with ink text; **surface** oat for reading and controls.
+- **Brown glaze**: primary actions, the chosen tab, step numbers, headings.
+- **Sage**: the short stroke under panel titles, chosen chips.
+- **Tag glazes** (`[data-tone]`): muted terracotta, sage, ochre, sand, moss and blush,
+  one per tag, always with dark ink.
 
-| Node | Shape | Reads as |
-| --- | --- | --- |
-| Ingredient | white pill | something that goes in |
-| Action | solid cobalt block, serif verb | something done |
-| Preparation | bowl: flat thick rim, round belly | what comes out |
-| Finished dish | plate with a double blue rim | the dish |
+## Typography
 
-The graph runs top to bottom, ingredients to plate.
+Bricolage Grotesque for titles, step numbers and node verbs. Figtree for everything
+read. Steps are 1.31rem; quantities are bold with tabular figures.
 
-## Layout and components
+## Layout
 
-- No cards. Space and hairlines separate; a 2px ink rule marks where reading starts.
-- Builder: library, canvas, details or written recipe. Below 62rem the canvas fills the
-  screen and panels rise from the bottom.
-- Ingredients are two columns: quantity (right aligned, bold), then name.
-- Touch targets are at least 44px, except canvas zoom controls and connection dots
-  (dots carry a larger invisible hit area).
-- Radix primitives for menus, tabs, toggles, popovers and dialogs.
-- Motion is limited to 150ms hover colour changes and the canvas easing into view.
+- Home: search pill, filter pills, then recipes A to Z in a responsive grid.
+- Recipe: view pills above one large surface; ingredients sit beside the method
+  when the container is 44rem or wider. No ruled lines: spacing separates rows.
+- Side by side (64rem and up) takes the full width: written column, then diagram.
+- Phones: navigation takes its own row; "New recipe" floats on the index.
+
+## Elevation & Depth
+
+One soft warm shadow lifts surfaces off the ground. A recipe rises 6px on hover or focus.
+
+## Shapes
+
+Surfaces 24px, fields 14px, buttons, filters and segmented controls are pills.
+
+## Components
+
+- **Pills** (`.tab`, `.segmented`): filters, view switch, detail level.
+- **Recipe tile** (`components/recipe-card.tsx`): name, drawing, ingredients, tags.
+- **Drawings** (`components/card-art.tsx`): flat SVG on an uneven dab of tag glaze.
+- **Graph nodes**: ingredient is a light tile, action a brown pill, preparation a sage
+  block with a rounded base, finished dish an ochre pill with a rim.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** put anything that is read at length on a surface.
+- **Do** keep touch targets at 2.75rem or more.
+- **Do** keep the reading diagram at 0.7 zoom or larger and let it scroll.
+
+### Don't:
+- **Don't** use ruled lines, red head rules or tab-shaped dividers.
+- **Don't** add progress tracking, tick-offs or a "current step".
+- **Don't** add photos or uploads.

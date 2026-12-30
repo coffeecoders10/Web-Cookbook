@@ -51,7 +51,7 @@ export const getUser = cache(async (): Promise<User | null> => {
   return { userId: data.userId, username: data.username, fullName: data.fullName };
 });
 
-/** The gate for every page and action that touches a cookbook. */
+/** The gate for every page and action that changes the cookbook. */
 export async function requireUser(): Promise<User> {
   return (await getUser()) ?? redirect("/login");
 }

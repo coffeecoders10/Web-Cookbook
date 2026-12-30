@@ -5,7 +5,8 @@ import { Builder } from "@/components/builder/builder";
 import { requireUser } from "@/lib/auth/session";
 import { autoLayout, placeNew } from "@/lib/graph/layout";
 import { starterGraph } from "@/lib/recipes/legacy";
-import { customIngredients, listRecipes } from "@/lib/recipes/repository";
+import { sharedLibrary } from "@/lib/library/shared";
+import { listRecipes } from "@/lib/recipes/repository";
 
 export const metadata: Metadata = { title: "Edit recipe" };
 
@@ -14,14 +15,14 @@ async function EditRecipe({ params }: Pick<PageProps<"/recipes/[id]/edit">, "par
   const user = await requireUser();
   const recipes = await listRecipes(user.userId);
   const recipe = recipes.find((r) => r.id === id);
-  if (!recipe) notFound();
+  if (!recipe?.mine) notFound();
   const graph = recipe.graph ?? starterGraph(recipe);
   const manual = Object.keys(recipe.positions).length > 0;
   return (
     <Builder
       key={recipe.id}
       saved={{ id: recipe.id, updatedAt: recipe.updatedAt }}
-      custom={customIngredients(recipes)}
+      custom={await sharedLibrary()}
       original={recipe.original}
       initial={{
         title: recipe.title,

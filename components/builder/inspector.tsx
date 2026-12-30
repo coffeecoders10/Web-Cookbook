@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Trash2, X } from "lucide-react";
 import { formatAmount, measure, QUALIFIERS, UNIT_OPTIONS, type Problem } from "@/lib/graph/measure";
 import { connect, connectionError, disconnect, setFinal, updateEdge, updateNode } from "@/lib/graph/ops";
@@ -8,6 +8,8 @@ import { finalPrep, indexGraph, reorder, schedule, type Index } from "@/lib/grap
 import type { ActionNode, Edge, Graph, GraphNode, IngredientNode, PrepNode, RatioBasis } from "@/lib/graph/types";
 import { prepName } from "@/lib/graph/write";
 import { ACTION_CATEGORIES, actionDef, ACTIONS } from "@/lib/library/actions";
+import { actionId } from "@/lib/library/custom";
+import { SharedWords } from "./library";
 import { parseLine } from "@/lib/recipes/quantity";
 import styles from "./inspector.module.css";
 
@@ -115,6 +117,7 @@ function IngredientFields({ graph, index, node, edit }: { graph: Graph; index: I
 }
 
 function ActionFields({ graph, index, node, edit }: { graph: Graph; index: Index; node: ActionNode; edit: EditGraph }) {
+  const { words } = useContext(SharedWords);
   const def = actionDef(node.action);
   const inputs = index.into.get(node.id) ?? [];
   const ratio = inputs.some((e) => e.part !== null);
@@ -136,6 +139,15 @@ function ActionFields({ graph, index, node, edit }: { graph: Graph; index: Index
               {ACTIONS.filter((a) => a.category === c).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </optgroup>
           ))}
+          {words.actions.length > 0 && (
+            <optgroup label="Added by cooks">
+              {words.actions.map((name) => <option key={actionId(name)} value={actionId(name)}>{name}</option>)}
+            </optgroup>
+          )}
+          {/* A word this list has not loaded still shows as itself. */}
+          {!ACTIONS.some((x) => x.id === node.action) && !words.actions.some((x) => actionId(x) === node.action) && (
+            <option value={node.action}>{def.name}</option>
+          )}
         </select>
       </label>
       {def.params.map((p) => (

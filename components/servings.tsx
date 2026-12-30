@@ -11,7 +11,7 @@ export function Servings({ value, onChange }: { value: number; onChange: (next: 
         <Minus size={18} aria-hidden />
       </button>
       <output className={styles.value} aria-live="polite">
-        {value} {value === 1 ? "serving" : "servings"}
+        Serves {value}
       </output>
       <button type="button" className="icon-button" onClick={() => onChange(value + 1)} disabled={value >= LIMITS.servings} aria-label="More servings">
         <Plus size={18} aria-hidden />

@@ -1,4 +1,4 @@
-import { indexGraph, reaches } from "./traverse.ts";
+import { indexGraph, reaches, schedule } from "./traverse.ts";
 import type { ActionNode, Edge, Graph, GraphNode, IngredientNode, PrepNode } from "./types.ts";
 
 /** Every change to a recipe. Each returns a new graph and never mutates. */
@@ -71,6 +71,22 @@ export function removeNodes(graph: Graph, ids: Iterable<string>): Graph {
     edges: graph.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to)),
     order: graph.order.filter((id) => !gone.has(id)),
   };
+}
+
+/**
+ * Remove one step without stranding what came after it: whatever used its result
+ * now takes the step's own inputs.
+ */
+export function dropStep(graph: Graph, actionId: string): Graph {
+  const index = indexGraph(graph);
+  const inputs = (index.into.get(actionId) ?? []).map((e) => e.from);
+  const users = (index.from.get(actionId) ?? []).flatMap((e) => index.from.get(e.to) ?? []).map((e) => e.to);
+  const next = users.reduce(
+    (joined, user) => inputs.reduce((g, input) => connect(g, input, user), joined),
+    removeNodes(graph, [actionId]),
+  );
+  // The remaining steps stay in the order the cook last saw them.
+  return { ...next, order: schedule(graph, index).map((s) => s.id).filter((id) => id !== actionId) };
 }
 
 /** Copy ingredients as they are; copy an action with the same inputs and a fresh result. */

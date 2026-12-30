@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { backbone, type BackboneResponse } from "../backbone/http";
 import { createSession, destroySession } from "../auth/session";
+import { shareRecipes } from "../recipes/repository";
 
 /** `values` refills the form after React resets it. The password is never echoed. */
 export type AuthState = { error: string; values: { username: string; fullName: string } } | null;
@@ -69,6 +70,8 @@ async function authenticate(path: "/auth/login" | "/auth/signup", form: FormData
       username: String(user.username),
       fullName: String(user.full_name),
     });
+    // A failure here must not block signing in; it is retried next time.
+    await shareRecipes(user.user_id).catch(console.error);
     revalidatePath("/", "layout");
     redirect("/");
   }

@@ -1,0 +1,77 @@
+{
+ "schemaVersion": 2,
+ "generatedAt": "2026-12-27T16:58:10.811108+00:00",
+ "title": "Design System: Cookbook",
+ "extensions": {
+  "shadows": [
+   {
+    "name": "surface",
+    "value": "0 8px 22px -12px rgb(46 30 18 / 0.4)",
+    "purpose": "Lifts surfaces off the ground."
+   }
+  ],
+  "motion": [
+   {
+    "name": "card-lift",
+    "value": "180ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+    "purpose": "A recipe card rises on hover or focus."
+   }
+  ],
+  "breakpoints": [
+   {
+    "name": "phone",
+    "value": "46rem"
+   },
+   {
+    "name": "side-by-side",
+    "value": "64rem"
+   }
+  ]
+ },
+ "components": [
+  {
+   "name": "Primary button",
+   "kind": "button",
+   "refersTo": "button-primary",
+   "description": "Primary action.",
+   "html": "<button class=\"ds-button\">Sign in</button>",
+   "css": ".ds-button{min-height:2.75rem;padding:0 1.125rem;border:0;border-radius:999px;background:#7a4a2b;color:#fbf6ef;font-weight:700}"
+  },
+  {
+   "name": "Filter pill",
+   "kind": "chip",
+   "description": "Filter and view switch.",
+   "html": "<button class=\"ds-pill\">Dessert</button>",
+   "css": ".ds-pill{min-height:2.75rem;padding:0 1.125rem;border:0;border-radius:999px;background:#dfae8b;color:#2e2620;font-weight:700}"
+  },
+  {
+   "name": "Surface",
+   "kind": "card",
+   "refersTo": "surface",
+   "description": "Holds a recipe.",
+   "html": "<div class=\"ds-surface\"><strong>Tiramisu</strong></div>",
+   "css": ".ds-surface{padding:18px 22px;border-radius:24px;background:#efe9e0;color:#2e2620;box-shadow:0 8px 22px -12px rgb(46 30 18 / .4)}"
+  }
+ ],
+ "narrative": {
+  "northStar": "Stoneware",
+  "overview": "**Creative North Star: \"Stoneware\"**\n\nHandmade ceramics on a kitchen table: a clay ground, oat-glazed surfaces that hold\neverything read, brown and grey-sage glazes, and soft rounded shapes. Minimal and warm.",
+  "keyCharacteristics": [
+   "Clay ground",
+   "Oat surfaces",
+   "Brown and sage glazes",
+   "Soft pill shapes"
+  ],
+  "rules": [],
+  "dos": [
+   "**Do** put anything that is read at length on a surface.",
+   "**Do** keep touch targets at 2.75rem or more.",
+   "**Do** keep the reading diagram at 0.7 zoom or larger and let it scroll."
+  ],
+  "donts": [
+   "**Don't** use ruled lines, red head rules or tab-shaped dividers.",
+   "**Don't** add progress tracking, tick-offs or a \"current step\".",
+   "**Don't** add photos or uploads."
+  ]
+ }
+}

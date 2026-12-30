@@ -55,3 +55,32 @@ export function groupByInitial(recipes: RecipeSummary[]) {
   }
   return [...groups];
 }
+
+/**
+ * "What have I got?": recipes using any of the chosen ingredients, those using the
+ * most of them first, then those needing the least besides.
+ */
+export function matchIngredients(recipes: RecipeSummary[], have: string[]) {
+  const wanted = new Set(have.map(fold));
+  if (!wanted.size) return [];
+  return recipes
+    .map((recipe) => {
+      const used = recipe.ingredients.filter((i) => wanted.has(fold(i)));
+      return { recipe, used, missing: recipe.ingredients.filter((i) => !wanted.has(fold(i))) };
+    })
+    .filter((m) => m.used.length)
+    .sort((a, b) => b.used.length - a.used.length || a.missing.length - b.missing.length || a.recipe.title.localeCompare(b.recipe.title));
+}
+
+/** A tag keeps one divider colour everywhere it appears. */
+export const toneOf = (tag: string) => [...fold(tag)].reduce((sum, c) => sum + c.codePointAt(0)!, 0) % 6;
+
+/** A shuffled copy. `random` returns [0, 1). */
+export function shuffle<T>(items: T[], random: () => number = Math.random): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}

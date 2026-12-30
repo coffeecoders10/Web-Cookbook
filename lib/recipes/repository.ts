@@ -5,11 +5,15 @@ import { toRecipe } from "./model";
 import type { Recipe } from "./types";
 
 /**
- * A user's cookbook is a single document: `{ version: 2, recipes: [...] }`.
+ * Everyone's recipes live in one shared document: `{ version: 2, recipes: [...] }`.
+ * Each entry records its `ownerId` and who has `favoritedBy` it.
  * Version 2 entries hold a `graph`; version 1 (text) entries are still read as they are.
  * Writes replace the whole document, so entries are edited in their stored form:
  * anything this version does not understand is carried over, never dropped.
  */
+
+/** Row id of the shared cookbook. User ids are UUIDs, so it cannot collide with one. */
+const SHARED = "shared-cookbook";
 
 function rawRecipes(doc: Document | null): unknown[] {
   if (!doc || doc.recipes === undefined) return [];
@@ -18,18 +22,16 @@ function rawRecipes(doc: Document | null): unknown[] {
   return doc.recipes;
 }
 
-const parse = (raw: unknown[]) => raw.flatMap((r) => toRecipe(r) ?? []);
-
 /** Deduplicated per request. */
-export const listRecipes = cache(async (userId: string): Promise<Recipe[]> =>
-  parse(rawRecipes(await readDocument(userId))),
+export const listRecipes = cache(async (viewerId: string | null): Promise<Recipe[]> =>
+  rawRecipes(await readDocument(SHARED)).flatMap((r) => toRecipe(r, viewerId) ?? []),
 );
 
-export async function getRecipe(userId: string, recipeId: string) {
-  return (await listRecipes(userId)).find((r) => r.id === recipeId) ?? null;
+export async function getRecipe(viewerId: string | null, recipeId: string) {
+  return (await listRecipes(viewerId)).find((r) => r.id === recipeId) ?? null;
 }
 
-// One write at a time per user, so two quick actions cannot overwrite each other.
+// One write at a time per document, so two quick actions cannot overwrite each other.
 // Holds within one server instance; Backbone itself has no locking.
 const queues = new Map<string, Promise<unknown>>();
 
@@ -46,16 +48,47 @@ function serialized<T>(key: string, task: () => Promise<T>): Promise<T> {
 export type Entry = Record<string, unknown> & { id: string };
 
 /** Read, apply `change` to the stored entries, write back. */
-export function updateRecipes(userId: string, change: (entries: Entry[]) => Entry[]) {
-  return serialized(userId, async () => {
-    const doc = await readDocument(userId);
+export function updateRecipes(change: (entries: Entry[]) => Entry[]) {
+  return serialized(SHARED, async () => {
+    const doc = await readDocument(SHARED);
     const recipes = change(rawRecipes(doc) as Entry[]);
     const next = { ...doc, version: 2, recipes };
-    await (doc ? writeDocument(userId, next) : createDocument(userId, next));
+    await (doc ? writeDocument(SHARED, next) : createDocument(SHARED, next));
   });
 }
 
-/** Ingredients this cook has added that the library does not have. */
+/**
+ * Copy a cook's recipes from their old private document into the shared cookbook.
+ * Runs once: the private document is kept, and marked so deleted recipes stay deleted.
+ */
+export function shareRecipes(userId: string) {
+  return serialized(userId, async () => {
+    const doc = await readDocument(userId);
+    if (!doc || doc.sharedAt) return;
+    const own = (rawRecipes(doc) as (Entry | null)[]).filter((e) => e !== null);
+    if (own.length) {
+      await updateRecipes((entries) => {
+        const present = new Set(entries.map((e) => e?.id));
+        const added = own
+          .filter((e) => !present.has(e.id))
+          .map(({ favorite, ...e }) => ({ ...e, ownerId: userId, favoritedBy: favorite === true ? [userId] : [] }));
+        return [...entries, ...added];
+      });
+    }
+    await writeDocument(userId, { ...doc, sharedAt: new Date().toISOString() });
+  });
+}
+
+/** Read one shared document, apply `change`, write it back. `null` means leave it alone. */
+export function updateDocument(id: string, change: (doc: Document | null) => Document | null) {
+  return serialized(id, async () => {
+    const doc = await readDocument(id);
+    const next = change(doc);
+    if (next) await (doc ? writeDocument(id, next) : createDocument(id, next));
+  });
+}
+
+/** Ingredients written into recipes that the built-in library does not have. */
 export function customIngredients(recipes: Recipe[]): string[] {
   const names = recipes.flatMap((r) =>
     (r.graph?.nodes ?? []).flatMap((n) => (n.kind === "ingredient" && !n.ref ? [n.name] : [])),

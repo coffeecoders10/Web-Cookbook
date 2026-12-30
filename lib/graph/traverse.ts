@@ -119,3 +119,19 @@ export function reorder(graph: Graph, actionId: string, step: -1 | 1): string[] 
   [next[at], next[other]] = [next[other], next[at]];
   return next;
 }
+
+/**
+ * The same recipe without its in-between preparations: an action leads straight
+ * to whatever used its result. The finished dish stays. For display only.
+ */
+export function simplify(graph: Graph): Graph {
+  const index = indexGraph(graph);
+  const dish = finalPrep(graph, index);
+  const hidden = new Set(graph.nodes.filter((n) => n.kind === "prep" && n.id !== dish?.id).map((n) => n.id));
+  const edges = graph.edges.flatMap((e) => {
+    if (hidden.has(e.from)) return [];
+    if (!hidden.has(e.to)) return [e];
+    return (index.from.get(e.to) ?? []).map((next) => ({ ...next, id: `${e.id}>${next.id}`, from: e.from, portion: null, part: null }));
+  });
+  return { ...graph, nodes: graph.nodes.filter((n) => !hidden.has(n.id)), edges };
+}
