@@ -24,7 +24,7 @@ import { Servings } from "../servings";
 import { WrittenRecipe } from "../written-recipe";
 import { Inspector, nodeName } from "./inspector";
 import { ActionList, Library, SharedWords } from "./library";
-import { SimpleEditor } from "./simple-editor";
+import { RecipeForm } from "./recipe-form";
 import styles from "./builder.module.css";
 
 const Canvas = dynamic(() => import("../graph/canvas"), {
@@ -90,8 +90,8 @@ function Editor({ saved: savedProp, initial, example, custom, original, visitor 
   const [picker, setPicker] = useState(false);
   const [leaveTo, setLeaveTo] = useState("/");
   const [fit, setFit] = useState(0);
-  // The diagram is how a recipe is built; the plain form is there for those who prefer it.
-  const [diagram, setDiagram] = useState(true);
+  // The form is how a recipe is written; the diagram is there for fine-tuning.
+  const [diagram, setDiagram] = useState(false);
 
   // Added words show at once; the server keeps them for everyone.
   const [words, setWords] = useState(custom);
@@ -322,15 +322,15 @@ function Editor({ saved: savedProp, initial, example, custom, original, visitor 
       )}
 
       <div className={styles.mode}>
-        <span>{diagram ? "Building as a diagram. You can save and finish later." : "Fill in what you know. You can save and finish later."}</span>
+        <span>{diagram ? "Fine-tuning the diagram. You can save and finish later." : "Fill the basket, then write the steps. You can save and finish later."}</span>
         <button type="button" className="button-quiet" onClick={() => { setDiagram(!diagram); select([]); setSheet(null); }}>
-          {diagram ? "Use the simple form" : "Back to the diagram"}
+          {diagram ? "Back to the form" : "Open the diagram"}
         </button>
       </div>
 
       {!diagram && (
         <div className={styles.form}>
-          <SimpleEditor graph={graph} edit={edit} />
+          <RecipeForm graph={graph} edit={edit} />
           <details className={styles.extra}>
             <summary>Servings, labels and notes</summary>
             <div>

@@ -28,7 +28,8 @@ function toNode(v: unknown): GraphNode | null {
       .map(([k, value]) => [k.slice(0, 30), text(value, 120)]);
     const basis: RatioBasis = v.ratioBasis === "volume" || v.ratioBasis === "count" ? v.ratioBasis : "weight";
     const action = text(v.action, 40);
-    return action ? { id, kind: "action", action, params: Object.fromEntries(params), ratioBasis: basis, note } : null;
+    const section = typeof v.section === "string" ? { section: v.section.slice(0, 80) } : {};
+    return action ? { id, kind: "action", action, params: Object.fromEntries(params), ratioBasis: basis, note, ...section } : null;
   }
   if (v.kind === "prep") return { id, kind: "prep", name: text(v.name, 80), final: v.final === true, note };
   return null;

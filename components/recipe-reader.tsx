@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { AlertDialog, ToggleGroup } from "radix-ui";
-import { ChevronLeft, Heart, Pencil, Trash2 } from "lucide-react";
+import { ChevronLeft, CookingPot, Heart, Pencil, Trash2 } from "lucide-react";
 import { deleteRecipe, setFavorite } from "@/lib/actions/recipes";
 import { fitZoom, spine, widen, type Level } from "@/lib/graph/spine";
 import { writeRecipe, type Written } from "@/lib/graph/write";
@@ -13,6 +13,8 @@ import { formatQuantity } from "@/lib/recipes/quantity";
 import type { Original, Recipe } from "@/lib/recipes/types";
 import { CardArt } from "./card-art";
 import { dragScroll } from "./drag-scroll";
+import { FollowRecipe } from "./follow-recipe";
+import { useSession } from "./follow-session";
 import { Servings } from "./servings";
 import { WrittenRecipe } from "./written-recipe";
 import styles from "./recipe-reader.module.css";
@@ -59,7 +61,10 @@ function fromOriginal({ ingredients, steps }: Original, servings: number): Writt
 export function RecipeReader({ recipe, signedIn }: { recipe: Recipe; signedIn: boolean }) {
   const [level, setLevel] = useState<Level>(2);
   const detailed = level === 3;
-  const [servings, setServings] = useState(recipe.servings);
+  const [picked, setServings] = useState(recipe.servings);
+  const [session, updateSession] = useSession(recipe.id);
+  // While following, the amounts are the ones cooking started with, even after a reload.
+  const servings = session.on && session.servings ? session.servings : picked;
   const [favorite, setOptimisticFavorite] = useOptimistic(recipe.favorite);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -95,6 +100,11 @@ export function RecipeReader({ recipe, signedIn }: { recipe: Recipe; signedIn: b
       size: { width: Math.max(room.width, (reading.width + 48) * zoom), height: (reading.height + 48) * zoom },
     };
   }, [graph, level, room]);
+  // Cooking along wants every step on its own, with its amounts.
+  const along = useMemo(
+    () => (session.on && graph ? writeRecipe(graph, { title: recipe.title, factor: servings / recipe.servings, group: false, amounts: true }) : written),
+    [session.on, graph, recipe, servings, written],
+  );
   const editHref = `/recipes/${recipe.id}/edit`;
   const wide = useWide();
   // Nothing chosen: both where they fit, the written card where they do not.
@@ -114,7 +124,7 @@ export function RecipeReader({ recipe, signedIn }: { recipe: Recipe; signedIn: b
     });
 
   return (
-    <article className={view === "both" ? styles.spread : styles.single}>
+    <article className={(session.on ? graph : view === "both") ? styles.spread : styles.single}>
       <div className={`${styles.top} no-print`}>
         <Link href="/" className={`button-quiet ${styles.back}`}>
           <ChevronLeft size={20} aria-hidden /> All recipes
@@ -154,7 +164,7 @@ export function RecipeReader({ recipe, signedIn }: { recipe: Recipe; signedIn: b
       </div>
       {error && <p className={`card ${styles.alert} error`} role="alert">{error}</p>}
 
-      {graph && (
+      {graph && !session.on && (
         <ToggleGroup.Root type="single" className={`${styles.tabs} no-print`} value={view} onValueChange={(v) => v && setView(v as View)} aria-label="How to show the recipe">
           {(Object.keys(VIEWS) as View[]).filter((v) => wide || v !== "both").map((v) => (
             <ToggleGroup.Item key={v} value={v} className="tab">{VIEWS[v]}</ToggleGroup.Item>
@@ -171,6 +181,10 @@ export function RecipeReader({ recipe, signedIn }: { recipe: Recipe; signedIn: b
           <CardArt title={recipe.title} tags={recipe.tags} className={styles.art} />
         </header>
 
+        {session.on ? (
+          <FollowRecipe graph={graph} factor={servings / recipe.servings} written={along} session={session} update={updateSession} onClose={() => { setServings(servings); updateSession({ on: false }); }} />
+        ) : (
+        <>
         <div className={`${styles.controls} no-print`}>
           <Servings value={servings} onChange={setServings} />
           <ToggleGroup.Root type="single" className="segmented" value={String(level)} onValueChange={(v) => v && setLevel(Number(v) as Level)} aria-label="Detail">
@@ -178,6 +192,9 @@ export function RecipeReader({ recipe, signedIn }: { recipe: Recipe; signedIn: b
               <ToggleGroup.Item key={l} value={String(l)}>{LEVELS[l]}</ToggleGroup.Item>
             ))}
           </ToggleGroup.Root>
+          <button type="button" className="button" disabled={!written.detailed.length} onClick={() => updateSession({ on: true, servings })}>
+            <CookingPot size={20} aria-hidden /> {session.ticks.length ? "Continue cooking" : "Follow recipe"}
+          </button>
         </div>
 
         {!graph && recipe.mine && (
@@ -210,6 +227,8 @@ export function RecipeReader({ recipe, signedIn }: { recipe: Recipe; signedIn: b
             </section>
           )}
         </div>
+        </>
+        )}
       </div>
     </article>
   );

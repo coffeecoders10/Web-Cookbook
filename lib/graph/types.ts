@@ -23,6 +23,8 @@ export type ActionNode = {
   params: Record<string, string>;
   ratioBasis: RatioBasis;
   note: string;
+  /** The part (pan or bowl) this step cooks in; "" is the main dish. Unset for prep work and diagram-made steps. */
+  section?: string;
 };
 
 export type PrepNode = {

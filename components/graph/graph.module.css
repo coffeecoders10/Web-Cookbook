@@ -79,3 +79,7 @@
 
 .reading :global(.react-flow__pane) { cursor: inherit; touch-action: auto; }
 .reading :global(.react-flow__node) { cursor: inherit; }
+
+.canvas :global(.react-flow__node), .canvas :global(.react-flow__edge) { transition: opacity 200ms; }
+.canvas .faded { opacity: 0.22; }
+@media (prefers-reduced-motion: reduce) { .canvas :global(.react-flow__node), .canvas :global(.react-flow__edge) { transition: none; } }

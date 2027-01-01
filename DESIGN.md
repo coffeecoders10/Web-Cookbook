@@ -100,5 +100,5 @@ Surfaces 24px, fields 14px, buttons, filters and segmented controls are pills.
 
 ### Don't:
 - **Don't** use ruled lines, red head rules or tab-shaped dividers.
-- **Don't** add progress tracking, tick-offs or a "current step".
+- **Don't** add tick-offs or progress to the reading page; they belong to "Follow recipe".
 - **Don't** add photos or uploads.

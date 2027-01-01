@@ -30,6 +30,34 @@ const lower = (s: string) => (/^\p{Lu}\p{Ll}/u.test(s) ? s.replace(/^./u, (c) =>
 export const joinList = (items: string[]) =>
   items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
+/** How many steps went into making a preparation. */
+function stepsBehind(index: Index, id: string, seen = new Set<string>()): number {
+  const action = producer(index, id);
+  if (!action || seen.has(action.id)) return 0;
+  seen.add(action.id);
+  return (index.into.get(action.id) ?? []).reduce((sum, e) => sum + stepsBehind(index, e.from, seen), 1);
+}
+
+/**
+ * The pan a step carries on with. A step written into a part knows it: the result
+ * of an earlier step of the same part. Otherwise only "add" has one, and it is the
+ * preparation with the most work already in it.
+ */
+function panOf(index: Index, action: ActionNode, edges: Edge[]): Edge | undefined {
+  const preps = edges.filter((e) => index.byId.get(e.from)!.kind === "prep");
+  if (action.section !== undefined) {
+    return preps.find((e) => (producer(index, e.from)?.section ?? (action.section ? null : "")) === action.section);
+  }
+  if (actionDef(action.action).pattern !== "add") return undefined;
+  return preps.toSorted((a, b) => stepsBehind(index, b.from) - stepsBehind(index, a.from))[0];
+}
+
+/** What a step puts in: every input except the pan. With nothing else, the pan stays. */
+function additions(index: Index, action: ActionNode, edges: Edge[]): Edge[] {
+  const pan = panOf(index, action, edges);
+  return edges.length > 1 ? edges.filter((e) => e !== pan) : edges;
+}
+
 /** The ingredient a node is mostly made of, for automatic names. */
 function mainInput(index: Index, id: string, seen = new Set<string>()): string {
   const node = index.byId.get(id);
@@ -41,7 +69,9 @@ function mainInput(index: Index, id: string, seen = new Set<string>()): string {
     const action = producer(index, id);
     return action ? mainInput(index, action.id, seen) : "";
   }
-  const inputs = (index.into.get(id) ?? []).map((e) => index.byId.get(e.from)!);
+  const edges = index.into.get(id) ?? [];
+  // A pan is known by what went in last, so it can be told apart from a moment ago.
+  const inputs = additions(index, node, edges).map((e) => index.byId.get(e.from)!);
   const main = inputs.find(
     (n) => n.kind !== "ingredient" || !ADDITIVE.has(INGREDIENT_BY_ID.get(n.ref)?.category ?? ""),
   ) ?? inputs[0];
@@ -63,7 +93,7 @@ export function prepName(index: Index, prep: PrepNode): string {
 const liquid = (node: IngredientNode) => INGREDIENT_BY_ID.get(node.ref)?.liquid ?? false;
 
 const plural = (name: string) =>
-  /s$/i.test(name) ? name : /(o|ch|sh|x)$/i.test(name) ? `${name}es` : `${name}s`;
+  /s$/i.test(name) ? name : /(o|ch|sh|x|chilli)$/i.test(name) ? `${name}es` : `${name}s`;
 
 type Ctx = { index: Index; measures: Measures; factor: number; detailed: boolean; amounts: boolean };
 
@@ -99,11 +129,20 @@ function refer(ctx: Ctx, edge: Edge): string {
   return amount ? `${amount} of ${name.startsWith("the ") ? name : `the ${name}`}` : name;
 }
 
-function phrase(ctx: Ctx, def: ActionDef, edges: Edge[]): string {
+function phrase(ctx: Ctx, action: ActionNode, def: ActionDef, edges: Edge[]): string {
   const verb = def.name.split(" ")[0];
   const node = (e: Edge) => ctx.index.byId.get(e.from)!;
   const say = (list: Edge[]) => joinList(list.map((e) => refer(ctx, e)));
   if (!edges.length) return def.name;
+  if (def.pattern === "add") return `${def.name} ${say(additions(ctx.index, action, edges))}`;
+  // "Fry the fried oil and garlic" is better said as what goes in, then what is done.
+  if (action.section !== undefined && (def.pattern === "list" || def.pattern === "in")) {
+    const pan = panOf(ctx.index, action, edges);
+    if (pan) {
+      const rest = edges.filter((e) => e !== pan);
+      return rest.length ? `Add ${say(rest)}, then ${lower(def.name)}` : def.name;
+    }
+  }
 
   if (def.pattern === "in") {
     const wet = edges.filter((e) => { const n = node(e); return n.kind === "ingredient" && liquid(n); });
@@ -130,13 +169,15 @@ export const paramValue = (id: string, value: string) =>
   id === "duration" && /^\d+(\.\d+)?$/.test(value.trim()) ? `${value.trim()} minutes` : value.trim();
 
 function parameters(node: ActionNode, def: ActionDef, detailed: boolean): string {
-  return def.params
+  const said = def.params
     .filter((p) => detailed || p.quick)
     .flatMap((p) => {
       const value = node.params[p.id]?.trim();
       return value ? [p.phrase.replace("{}", paramValue(p.id, value))] : [];
     })
     .join(" ");
+  // "Add garlic for 1 minute" would time the adding, not the cooking.
+  return said && def.pattern === "add" ? `, then cook ${said}` : said;
 }
 
 const sentence = (s: string) => {
@@ -175,7 +216,7 @@ export function writeRecipe(graph: Graph, { title = "", factor = 1, group: merge
       const def = actionDef(first.action);
       const ctx: Ctx = { index, measures, factor, detailed, amounts };
       const edges = group.flatMap((a) => index.into.get(a.id)!);
-      let text = [phrase(ctx, def, edges), brief && !detailed ? "" : parameters(first, def, detailed)].filter(Boolean).join(" ");
+      let text = [phrase(ctx, first, def, edges), brief && !detailed ? "" : parameters(first, def, detailed)].filter(Boolean).join(" ").replace(" , ", ", ");
 
       if (!detailed) return { id: first.id, text: sentence(text) };
 

@@ -135,3 +135,23 @@ test("the simplified diagram drops in-between results but keeps the dish", () =>
   assert.deepEqual(shown.nodes.filter((n) => n.kind === "prep").map((n) => n.id), ["dish"]);
   assert.ok(shown.edges.some((e) => e.from === "whip" && e.to === "fold"));
 });
+
+test("things added to a pan one after another stay in that order", () => {
+  const start = withItems(item("Oil"), item("Garlic"), item("Onion"), item("Rice"), item("Egg"));
+  const oil = applyAction(start, "heat", ["Oil"]);
+  const garlic = applyAction(oil.graph, "add", [oil.prepId, "Garlic"]);
+  // Picked in either order, the pan is still the pan.
+  const onion = applyAction(garlic.graph, "add", ["Onion", garlic.prepId]);
+  const rice = applyAction(onion.graph, "add", [onion.prepId, "Rice"]);
+  const egg = applyAction(rice.graph, "fry", ["Egg"]);
+  const both = applyAction(egg.graph, "add", [rice.prepId, egg.prepId]);
+  const graph = updateNode(both.graph, onion.actionNodeId, { params: { duration: "2", until: "soft" } });
+  assert.deepEqual(writeRecipe(graph).quick.map((s) => s.text), [
+    "Heat oil.",
+    "Add garlic.",
+    "Add onion, then cook for 2 minutes until soft.",
+    "Add rice.",
+    "Fry egg.",
+    "Add the fried egg.",
+  ]);
+});

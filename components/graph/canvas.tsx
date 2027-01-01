@@ -30,6 +30,10 @@ export type CanvasProps = {
   inPage?: boolean;
   /** The reading layout and how much to show. It replaces `positions` and the Simplify button. */
   reading?: Spine & { level: Level };
+  /** Draw just these nodes, as a still picture placed by `positions`. */
+  only?: Positions;
+  /** Nodes to grey out, along with the lines into a greyed action. */
+  faded?: string[];
   /** Refit the view when this changes. */
   fitKey?: string | number;
   onSelect?: (id: string) => void;
@@ -43,17 +47,20 @@ const NONE: string[] = [];
 const NO_PROBLEMS: Problem[] = [];
 
 function Flow(props: CanvasProps) {
-  const { graph, positions, selected = NONE, edgeId = null, problems = NO_PROBLEMS, factor = 1, fitKey, inPage = false, reading, onSelect, onSelectEdge, onClear, onMove, onConnect } = props;
+  const { graph, positions, selected = NONE, edgeId = null, problems = NO_PROBLEMS, factor = 1, fitKey, inPage = false, reading, only, faded = NONE, onSelect, onSelectEdge, onClear, onMove, onConnect } = props;
   // Simplified: only what goes in and what is done, without the in-between results. A view only.
   const [simple, setSimple] = useState(false);
   const readOnly = !onSelect || simple;
   const level = reading?.level ?? 2;
+  // A still picture: a swipe over it moves the page, not the diagram.
+  const still = reading !== undefined || only !== undefined;
   // Zoomed in, the reading view can be dragged around; fitted, a drag scrolls the page instead.
   const [zoomed, setZoomed] = useState(false);
   // What the centre button returns to: the same fit the view opens with.
   const fit = useMemo(
-    () => (inPage ? { padding: 0.01, maxZoom: 1.6, minZoom: 0.2 } : { padding: 0.15, maxZoom: 1, minZoom: 0.35 }),
-    [inPage],
+    () => (only ? { padding: 0.02, maxZoom: 1, minZoom: 0.2 }
+      : inPage ? { padding: 0.01, maxZoom: 1.6, minZoom: 0.2 } : { padding: 0.15, maxZoom: 1, minZoom: 0.35 }),
+    [inPage, only],
   );
   const [drag, setDrag] = useState<Positions>({});
   const [sizes, setSizes] = useState<Record<string, { width: number; height: number }>>({});
@@ -123,6 +130,16 @@ function Flow(props: CanvasProps) {
         places: reading.positions,
       };
     }
+    if (only) {
+      const grey = new Set(faded);
+      return {
+        cards: full.cards.filter((c) => only[c.node.id]),
+        edges: full.edges
+          .filter((e) => only[e.source] && only[e.target])
+          .map((e) => ({ ...e, className: grey.has(e.source) && grey.has(e.target) ? styles.faded : undefined })),
+        places: only,
+      };
+    }
     if (!simple) return { ...full, places: positions };
     const shown = simplify(graph);
     const ids = new Set(shown.nodes.map((n) => n.id));
@@ -132,12 +149,13 @@ function Flow(props: CanvasProps) {
       edges: shown.edges.map((e): FlowEdge => ({ id: e.id, source: e.from, target: e.to, focusable: false, markerEnd: arrow })),
       places: autoLayout(shown),
     };
-  }, [simple, full, graph, positions, reading, level]);
+  }, [simple, full, graph, positions, reading, level, only, faded]);
 
   const nodes = useMemo(
     () => cards.map(({ node, data }): CardNode => ({
       id: node.id,
       type: "card",
+      className: faded.includes(node.id) ? styles.faded : undefined,
       position: drag[node.id] ?? places[node.id] ?? { x: 0, y: 0 },
       ...NODE_SIZE[node.kind],
       measured: sizes[node.id],
@@ -145,7 +163,7 @@ function Flow(props: CanvasProps) {
       ariaLabel: `${data.title}${data.detail ? `, ${data.detail}` : ""}`,
       data: { ...data, readOnly, error: problems.find((p) => p.level === "error" && p.nodeId === node.id)?.message ?? "" },
     })),
-    [cards, places, drag, sizes, selected, problems, readOnly],
+    [cards, places, drag, sizes, selected, problems, readOnly, faded],
   );
 
   const onNodesChange: OnNodesChange<CardNode> = (changes) => {
@@ -171,7 +189,7 @@ function Flow(props: CanvasProps) {
   };
 
   return (
-    <div className={`${styles.canvas} ${reading && !zoomed ? styles.reading : ""}`} onKeyDown={onKeyDown}>
+    <div className={`${styles.canvas} ${still && !zoomed ? styles.reading : ""}`} onKeyDown={onKeyDown}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -195,23 +213,23 @@ function Flow(props: CanvasProps) {
         multiSelectionKeyCode={null}
         zoomOnScroll={!inPage}
         // In the reading view a drag or swipe scrolls the panel instead of moving the diagram.
-        panOnDrag={!reading || zoomed}
-        zoomOnPinch={!reading}
-        zoomOnDoubleClick={!reading}
+        panOnDrag={!still || zoomed}
+        zoomOnPinch={!still}
+        zoomOnDoubleClick={!still}
         preventScrolling={!inPage}
         minZoom={0.2}
         maxZoom={1.6}
         proOptions={{ hideAttribution: false }}
       >
         <Background gap={22} size={1.5} />
-        <Controls
+        {!only && <Controls
           showInteractive={false}
           position="top-right"
           fitViewOptions={{ ...fit, duration: 200 }}
           onZoomIn={() => setZoomed(true)}
           onFitView={() => setZoomed(false)}
-        />
-        {!reading && <Panel position="top-left">
+        />}
+        {!still && <Panel position="top-left">
           <button type="button" className={styles.simplify} aria-pressed={simple} onClick={() => { setSimple(!simple); onClear?.(); }}>
             {simple ? "Show everything" : "Simplify"}
           </button>

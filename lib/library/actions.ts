@@ -8,7 +8,8 @@ export type Pattern =
   | "list" // Mix a, b and c
   | "in" // Sauté solids in the fat or liquid
   | "into" // Fold the first into the rest
-  | "onto"; // Dust the preparation with the raw ingredients
+  | "onto" // Dust the preparation with the raw ingredients
+  | "add"; // Add the new things to what is already cooking
 
 export type ParamDef = {
   id: string;
@@ -66,6 +67,7 @@ const DATA: Record<string, Row[]> = {
     ["Toast", "list", "toasted {}", [P.heat, P.duration, P.until], "Brown in a dry pan."],
   ],
   Combining: [
+    ["Add", "add", "{} mixture", [P.heat, P.duration, P.until], "Put into what is already cooking."],
     ["Mix", "list", "{} mixture", [P.duration, P.until], "Stir together until even."],
     ["Stir in", "into", "{} mixture", [P.until], "Add to a preparation and stir.", 2],
     ["Whisk", "list", "whisked {}", [P.duration, P.until], "Beat briskly to blend and add air."],

@@ -32,8 +32,9 @@ Phones in the kitchen first, desktop for writing. Light and dark, following the 
   narrowing with filters, and a random feed for people with nothing in mind.
 - **Cooking:** the written recipe and the diagram are equals, and the reader switches
   between them.
-- **Writing:** the diagram is the primary way to build a recipe. The simple
-  ingredients-and-steps editor is secondary.
+- **Writing:** a form is the primary way to write a recipe: an ingredient basket,
+  then step cards grouped into named parts. It becomes the graph as it is filled
+  in. The diagram is there for fine-tuning.
 
 ## Capabilities and Constraints
 
@@ -44,8 +45,9 @@ Phones in the kitchen first, desktop for writing. Light and dark, following the 
 - The existing logic (graph model, written text, scaling, search, storage, accounts)
   stays. A redesign replaces presentation.
 - A random feed, ingredient search, and amounts inside written steps.
-- Ruled out: tracking a cook's progress through a recipe (step or ingredient
-  check-off, "current step"). A recipe is a reference page.
+- "Follow recipe" walks a cook through it: an ingredient checklist, then one card
+  per stage of work that can be done together. Progress stays in the browser tab
+  and is never stored or shared.
 
 ## Brand Commitments
 
@@ -66,8 +68,8 @@ Phones in the kitchen first, desktop for writing. Light and dark, following the 
 
 - The cookbook is the home screen. No dashboard.
 - Reading needs no account. Writing does.
-- A recipe reads the same to everyone; it is something to refer to, not a session to
-  complete.
+- A recipe reads the same to everyone. Following it is optional and private; the
+  page is still something to refer to.
 - Only a name is required; unfinished graphs save as drafts.
 - Written text is never edited by hand and never says what the graph does not.
 - Pick things, then say what to do to them. Dragging is optional.
